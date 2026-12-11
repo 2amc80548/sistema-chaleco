@@ -134,6 +134,9 @@
             >
               Hoy no trabajaré (Enviar evidencia)
             </button>
+            <p v-else-if="horaActualBolivia() >= 10" class="text-[11px] text-center text-stone-400 pt-1">
+              El horario para reportar día sin trabajo cerró a las 10:00 AM.
+            </p>
           </div>
         </section>
 
@@ -282,6 +285,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { doc, collection, query, where, onSnapshot, setDoc } from 'firebase/firestore'
 import { db } from '../firebase'
 import { hoyBolivia, formatearFechaCorta, comprimirImagen } from '../utils/helpers'
+import { hoyBolivia, formatearFechaCorta, comprimirImagen, horaActualBolivia } from '../utils/helpers'
 
 const cargandoInicial = ref(true)
 const config = ref(null)
@@ -361,6 +365,9 @@ const resumen = computed(() => {
 
 // Verifica si hoy puede pedir día libre (no está pagado, adelantado ni libre ya)
 const puedePedirDiaLibreHoy = computed(() => {
+  // Solo permite solicitar antes de las 10:00 AM (hora de Bolivia)
+  if (horaActualBolivia() >= 10) return false
+
   const regHoy = registrosDias.value.find((d) => d.fecha === hoy)
   if (!regHoy) return true
   return regHoy.estado === 'debe'

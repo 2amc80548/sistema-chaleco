@@ -48,3 +48,13 @@ export function comprimirImagen(file, maxWidth = 900, quality = 0.78) {
     reader.onerror = reject
   })
 }
+
+// Devuelve la hora actual en Bolivia (0 a 23)
+export function horaActualBolivia() {
+  const horaStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/La_Paz',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date())
+  return parseInt(horaStr, 10)
+}
