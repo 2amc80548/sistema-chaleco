@@ -1,0 +1,498 @@
+<template>
+  <div class="min-h-screen bg-stone-100 text-stone-900 pb-16">
+    <!-- Pantalla de acceso con PIN -->
+    <div v-if="!autenticado" class="min-h-screen flex items-center justify-center px-4">
+      <form @submit.prevent="verificarPin" class="bg-white w-full max-w-xs rounded-2xl border border-stone-200 p-6 space-y-4 shadow-xs">
+        <div>
+          <h1 class="text-lg font-bold text-stone-900">Panel Administrador</h1>
+          <p class="text-xs text-stone-500 mt-0.5">Ingresa tu PIN de gestión del chaleco</p>
+        </div>
+        <input
+          v-model="pinIngresado"
+          type="password"
+          inputmode="numeric"
+          placeholder="••••"
+          class="w-full text-center tracking-[0.4em] text-lg font-bold border border-stone-300 rounded-xl py-2.5 focus:outline-none focus:border-stone-900"
+        />
+        <p v-if="errorPin" class="text-xs text-rose-600 text-center">PIN incorrecto</p>
+        <button type="submit" class="w-full bg-stone-900 text-white font-semibold text-sm py-2.5 rounded-xl hover:bg-stone-800">
+          Entrar
+        </button>
+      </form>
+    </div>
+
+    <!-- Panel Principal -->
+    <template v-else>
+      <header class="bg-white border-b border-stone-200 sticky top-0 z-20">
+        <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
+          <span class="font-bold text-sm tracking-tight">Administración · Chaleco</span>
+          <button @click="mostrarModalConfig = true" class="text-xs font-medium text-stone-600 hover:text-stone-900 bg-stone-100 px-3 py-1.5 rounded-lg">
+            Configurar QR / IA
+          </button>
+        </div>
+      </header>
+
+      <main class="max-w-3xl mx-auto px-4 pt-6 space-y-6">
+        <!-- 1. Estado del Chaleco y Cambio de Chofer -->
+        <section class="bg-white rounded-2xl border border-stone-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" :class="config?.estado_chaleco === 'asignado' ? 'bg-emerald-600' : 'bg-stone-400'"></span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                {{ config?.estado_chaleco === 'asignado' ? 'Chaleco en uso' : 'Chaleco guardado' }}
+              </span>
+            </div>
+            <h2 class="text-xl font-bold text-stone-900 mt-1">
+              {{ config?.estado_chaleco === 'asignado' ? config.chofer_actual_nombre : 'Sin chofer asignado' }}
+            </h2>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-if="config?.estado_chaleco === 'asignado'"
+              @click="guardarChaleco"
+              class="text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-stone-800 px-3.5 py-2.5 rounded-xl transition"
+            >
+              Recibir y guardar chaleco
+            </button>
+            <button
+              @click="mostrarModalAsignar = true"
+              class="text-xs font-semibold bg-stone-900 hover:bg-stone-800 text-white px-4 py-2.5 rounded-xl transition"
+            >
+              {{ config?.estado_chaleco === 'asignado' ? 'Cambiar de chofer' : 'Entregar a chofer' }}
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. Alertas Pendientes de Aprobación -->
+        <section v-if="pagosPendientes.length || diasLibresPendientes.length" class="space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-700">Requieren tu revisión</h3>
+
+          <!-- Comprobantes dudosos -->
+          <div v-for="pago in pagosPendientes" :key="pago.id" class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 justify-between">
+            <div class="flex gap-3">
+              <img v-if="pago.imagen_url" :src="pago.imagen_url" class="w-16 h-20 object-cover rounded-lg border border-amber-300 shrink-0" />
+              <div class="text-xs space-y-1">
+                <span class="inline-block font-bold text-amber-900">Comprobante en revisión · {{ pago.chofer_nombre }}</span>
+                <p class="text-stone-700">Monto detectado: <strong class="tabular-nums">{{ pago.monto }} Bs</strong></p>
+                <p class="text-amber-800">{{ pago.motivo_revision }}</p>
+              </div>
+            </div>
+            <div class="flex sm:flex-col justify-end gap-2 shrink-0">
+              <button @click="aprobarPagoManual(pago)" class="text-xs font-semibold bg-emerald-600 text-white px-3 py-1.5 rounded-lg">
+                Aprobar pago
+              </button>
+              <button @click="rechazarPagoManual(pago.id)" class="text-xs font-semibold bg-white border border-stone-300 text-stone-700 px-3 py-1.5 rounded-lg">
+                Rechazar
+              </button>
+            </div>
+          </div>
+
+          <!-- Solicitudes de días sin trabajo -->
+          <div v-for="dia in diasLibresPendientes" :key="dia.id" class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 justify-between">
+            <div class="flex gap-3">
+              <img v-if="dia.dia_libre_info?.foto_url" :src="dia.dia_libre_info.foto_url" class="w-16 h-20 object-cover rounded-lg border border-amber-300 shrink-0" />
+              <div class="text-xs space-y-1">
+                <span class="inline-block font-bold text-amber-900">Solicitud día libre · {{ formatearFechaCorta(dia.fecha) }}</span>
+                <p class="text-stone-700">Chofer: {{ dia.chofer_nombre }}</p>
+                <p class="text-stone-600">Motivo: "{{ dia.dia_libre_info?.motivo }}"</p>
+              </div>
+            </div>
+            <div class="flex sm:flex-col justify-end gap-2 shrink-0">
+              <button @click="resolverDiaLibre(dia.id, 'libre')" class="text-xs font-semibold bg-stone-900 text-white px-3 py-1.5 rounded-lg">
+                Aprobar libre (0 Bs)
+              </button>
+              <button @click="resolverDiaLibre(dia.id, 'debe')" class="text-xs font-semibold bg-white border border-rose-300 text-rose-700 px-3 py-1.5 rounded-lg">
+                Rechazar (Cobrar 10 Bs)
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Reporte Histórico y Filtro por Rango de Fechas -->
+        <section class="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h3 class="font-bold text-sm text-stone-900">Resumen de Ingresos y Días</h3>
+            <div class="flex items-center gap-2 text-xs">
+              <input v-model="filtroDesde" type="date" class="border border-stone-200 rounded-lg px-2 py-1" />
+              <span class="text-stone-400">a</span>
+              <input v-model="filtroHasta" type="date" class="border border-stone-200 rounded-lg px-2 py-1" />
+              <button v-if="filtroDesde || filtroHasta" @click="filtroDesde = ''; filtroHasta = ''" class="text-stone-500 underline">
+                Todo
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-stone-50 p-3.5 rounded-xl border border-stone-100">
+              <p class="text-[11px] text-stone-500">Total recaudado</p>
+              <p class="text-xl font-bold text-emerald-700 tabular-nums mt-0.5">{{ metricasFiltradas.totalBs }} Bs</p>
+            </div>
+            <div class="bg-stone-50 p-3.5 rounded-xl border border-stone-100">
+              <p class="text-[11px] text-stone-500">Días pagados</p>
+              <p class="text-xl font-bold text-stone-900 tabular-nums mt-0.5">{{ metricasFiltradas.diasPagados }}</p>
+            </div>
+            <div class="bg-stone-50 p-3.5 rounded-xl border border-stone-100">
+              <p class="text-[11px] text-stone-500">Días libres (0 Bs)</p>
+              <p class="text-xl font-bold text-stone-600 tabular-nums mt-0.5">{{ metricasFiltradas.diasLibres }}</p>
+            </div>
+            <div class="bg-stone-50 p-3.5 rounded-xl border border-stone-100">
+              <p class="text-[11px] text-stone-500">Por cobrar</p>
+              <p class="text-xl font-bold text-rose-600 tabular-nums mt-0.5">{{ metricasFiltradas.deudaBs }} Bs</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Calendario Interactivo del Chofer Actual -->
+        <section v-if="config?.estado_chaleco === 'asignado'" class="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-bold text-sm text-stone-900 capitalize">Calendario · {{ nombreMesActual }}</h3>
+              <p class="text-xs text-stone-500">Toca un día para registrar pago en efectivo o marcar día libre</p>
+            </div>
+            <div class="flex gap-1">
+              <button @click="cambiarMes(-1)" class="px-2.5 py-1 rounded-lg bg-stone-100 text-xs font-bold">‹</button>
+              <button @click="cambiarMes(1)" class="px-2.5 py-1 rounded-lg bg-stone-100 text-xs font-bold">›</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-7 text-center text-[11px] font-medium text-stone-400">
+            <span>Lu</span><span>Ma</span><span>Mi</span><span>Ju</span><span>Vi</span><span>Sá</span><span>Do</span>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1.5">
+            <div v-for="n in offsetPrimerDia" :key="'adm-empty-' + n"></div>
+            <button
+              v-for="dia in diasDelMes"
+              :key="dia.fecha"
+              @click="diaEditando = dia"
+              class="h-12 rounded-xl border flex flex-col items-center justify-center text-xs font-semibold tabular-nums transition"
+              :class="claseEstadoDia(dia.registro?.estado)"
+            >
+              <span>{{ dia.numero }}</span>
+              <span class="text-[9px] font-normal opacity-80">
+                {{ dia.registro?.estado === 'pagado' ? '10 Bs' : dia.registro?.estado === 'adelantado' ? 'Adel.' : dia.registro?.estado === 'debe' ? 'Debe' : dia.registro?.estado === 'libre' ? 'Libre' : '' }}
+              </span>
+            </button>
+          </div>
+
+          <!-- Acciones rápidas sobre el día seleccionado -->
+          <div v-if="diaEditando" class="bg-stone-50 border border-stone-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-bold text-stone-900">Fecha: {{ formatearFechaCorta(diaEditando.fecha) }}</p>
+              <p class="text-xs text-stone-500">Estado actual: {{ diaEditando.registro?.estado || 'Sin registro' }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button @click="marcarDiaAdmin(diaEditando.fecha, 'pagado')" class="text-xs font-semibold bg-emerald-600 text-white px-3 py-1.5 rounded-lg">
+                Cobrado en efectivo (10 Bs)
+              </button>
+              <button @click="marcarDiaAdmin(diaEditando.fecha, 'libre')" class="text-xs font-semibold bg-stone-700 text-white px-3 py-1.5 rounded-lg">
+                No trabajó (0 Bs)
+              </button>
+              <button @click="marcarDiaAdmin(diaEditando.fecha, 'debe')" class="text-xs font-semibold bg-rose-100 text-rose-800 px-3 py-1.5 rounded-lg">
+                Marcar deuda
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </template>
+
+    <!-- MODAL: Asignar Nuevo Chofer -->
+    <div v-if="mostrarModalAsignar" class="fixed inset-0 bg-stone-900/50 z-40 flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4">
+        <h3 class="font-bold text-base">Asignar chaleco a conductor</h3>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">Nombre completo del chofer</label>
+            <input v-model="nuevoChoferNombre" type="text" placeholder="Ej. Juan Pérez" class="w-full text-sm border border-stone-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">Fecha de inicio</label>
+            <input v-model="nuevoChoferInicio" type="date" class="w-full text-sm border border-stone-300 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button @click="mostrarModalAsignar = false" class="text-xs font-medium text-stone-500 px-3 py-2">Cancelar</button>
+          <button @click="confirmarAsignacionChofer" class="text-xs font-semibold bg-stone-900 text-white px-4 py-2 rounded-xl">
+            Guardar y activar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Configuración General -->
+    <div v-if="mostrarModalConfig" class="fixed inset-0 bg-stone-900/50 z-40 flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4">
+        <h3 class="font-bold text-base">Configuración del sistema</h3>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-medium text-stone-600 mb-1">Tu nombre (Titular cuenta bancaria)</label>
+            <input v-model="formConfig.titular_cuenta" type="text" class="w-full border border-stone-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-medium text-stone-600 mb-1">Tarifa diaria (Bs)</label>
+            <input v-model.number="formConfig.tarifa_diaria" type="number" class="w-full border border-stone-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-medium text-stone-600 mb-1">Modelo de IA activo</label>
+            <input v-model="formConfig.modelo_ia" type="text" class="w-full border border-stone-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-medium text-stone-600 mb-1">Imagen de tu QR fijo</label>
+            <input type="file" accept="image/*" @change="subirQrConfig" class="w-full text-xs" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button @click="mostrarModalConfig = false" class="text-xs font-medium text-stone-500 px-3 py-2">Cerrar</button>
+          <button @click="guardarConfiguracion" class="text-xs font-semibold bg-stone-900 text-white px-4 py-2 rounded-xl">
+            Guardar cambios
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { doc, collection, query, where, onSnapshot, setDoc, updateDoc, addDoc } from 'firebase/firestore'
+import { db } from '../firebase'
+import { hoyBolivia, formatearFechaCorta, comprimirImagen } from '../utils/helpers'
+
+const PIN_CORRECTO = import.meta.env.VITE_ADMIN_PIN || '1234'
+const autenticado = ref(false)
+const pinIngresado = ref('')
+const errorPin = ref(false)
+
+const config = ref(null)
+const todosLosDias = ref([])
+const pagosPendientes = ref([])
+const hoy = hoyBolivia()
+
+// Filtros y calendario
+const filtroDesde = ref('')
+const filtroHasta = ref('')
+const fechaVista = ref(new Date())
+const diaEditando = ref(null)
+
+// Modales
+const mostrarModalAsignar = ref(false)
+const nuevoChoferNombre = ref('')
+const nuevoChoferInicio = ref(hoy)
+
+const mostrarModalConfig = ref(false)
+const formConfig = ref({ titular_cuenta: '', tarifa_diaria: 10, modelo_ia: 'gemini-3.8-flash', qr_cobro_url: '' })
+
+function verificarPin() {
+  if (pinIngresado.value === PIN_CORRECTO) {
+    autenticado.value = true
+    iniciarEscuchas()
+  } else {
+    errorPin.value = true
+  }
+}
+
+function iniciarEscuchas() {
+  onSnapshot(doc(db, 'configuracion', 'general'), (snap) => {
+    if (snap.exists()) {
+      config.value = snap.data()
+      formConfig.value = { ...formConfig.value, ...snap.data() }
+    }
+  })
+
+  // Escucha todos los días históricos para reportes totales y por rango
+  onSnapshot(collection(db, 'dias_registro'), (snap) => {
+    const lista = []
+    snap.forEach((d) => lista.push({ id: d.id, ...d.data() }))
+    todosLosDias.value = lista
+  })
+
+  // Escucha pagos pendientes de revisión
+  const qPagos = query(collection(db, 'pagos'), where('estado', '==', 'pendiente_revision'))
+  onSnapshot(qPagos, (snap) => {
+    const lista = []
+    snap.forEach((d) => lista.push({ id: d.id, ...d.data() }))
+    pagosPendientes.value = lista
+  })
+}
+
+const diasLibresPendientes = computed(() =>
+  todosLosDias.value.filter((d) => d.estado === 'pendiente_libre')
+)
+
+const metricasFiltradas = computed(() => {
+  const tarifa = config.value?.tarifa_diaria || 10
+  const filtrados = todosLosDias.value.filter((d) => {
+    if (filtroDesde.value && d.fecha < filtroDesde.value) return false
+    if (filtroHasta.value && d.fecha > filtroHasta.value) return false
+    return true
+  })
+
+  const diasPagados = filtrados.filter((d) => d.estado === 'pagado' || d.estado === 'adelantado').length
+  const diasLibres = filtrados.filter((d) => d.estado === 'libre').length
+  const diasDebe = filtrados.filter((d) => d.estado === 'debe').length
+
+  return {
+    diasPagados,
+    diasLibres,
+    totalBs: diasPagados * tarifa,
+    deudaBs: diasDebe * tarifa,
+  }
+})
+
+// Calendario del chofer activo
+const diasChoferActivo = computed(() =>
+  todosLosDias.value.filter((d) => d.asignacion_id === config.value?.asignacion_activa_id)
+)
+
+const nombreMesActual = computed(() =>
+  fechaVista.value.toLocaleDateString('es-BO', { month: 'long', year: 'numeric' })
+)
+
+const offsetPrimerDia = computed(() => {
+  const primerDia = new Date(fechaVista.value.getFullYear(), fechaVista.value.getMonth(), 1).getDay()
+  return primerDia === 0 ? 6 : primerDia - 1
+})
+
+const diasDelMes = computed(() => {
+  const year = fechaVista.value.getFullYear()
+  const month = fechaVista.value.getMonth()
+  const totalDias = new Date(year, month + 1, 0).getDate()
+  const mapa = Object.fromEntries(diasChoferActivo.value.map((r) => [r.fecha, r]))
+
+  const lista = []
+  for (let d = 1; d <= totalDias; d++) {
+    const fechaStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    lista.push({ numero: d, fecha: fechaStr, registro: mapa[fechaStr] || null })
+  }
+  return lista
+})
+
+function cambiarMes(delta) {
+  fechaVista.value = new Date(fechaVista.value.getFullYear(), fechaVista.value.getMonth() + delta, 1)
+}
+
+function claseEstadoDia(estado) {
+  switch (estado) {
+    case 'pagado': return 'bg-emerald-100 text-emerald-900 border-emerald-300'
+    case 'adelantado': return 'bg-sky-100 text-sky-900 border-sky-300'
+    case 'debe': return 'bg-rose-100 text-rose-900 border-rose-300'
+    case 'pendiente_libre': return 'bg-amber-100 text-amber-900 border-amber-300'
+    case 'libre': return 'bg-stone-200 text-stone-700 border-stone-300'
+    default: return 'bg-stone-50 text-stone-400 border-stone-100'
+  }
+}
+
+// Acciones de gestión del chaleco
+async function guardarChaleco() {
+  if (config.value?.asignacion_activa_id) {
+    await updateDoc(doc(db, 'asignaciones', config.value.asignacion_activa_id), {
+      estado: 'finalizada',
+      fecha_fin: hoy,
+    })
+  }
+  await updateDoc(doc(db, 'configuracion', 'general'), {
+    estado_chaleco: 'guardado',
+    asignacion_activa_id: null,
+    chofer_actual_nombre: '',
+  })
+}
+
+async function confirmarAsignacionChofer() {
+  if (!nuevoChoferNombre.value.trim()) return
+
+  if (config.value?.asignacion_activa_id) {
+    await updateDoc(doc(db, 'asignaciones', config.value.asignacion_activa_id), {
+      estado: 'finalizada',
+      fecha_fin: hoy,
+    })
+  }
+
+  const nuevaAsigRef = await addDoc(collection(db, 'asignaciones'), {
+    chofer_nombre: nuevoChoferNombre.value.trim(),
+    tarifa_diaria: config.value?.tarifa_diaria || 10,
+    fecha_inicio: nuevoChoferInicio.value,
+    fecha_fin: null,
+    estado: 'activa',
+  })
+
+  await setDoc(
+    doc(db, 'configuracion', 'general'),
+    {
+      estado_chaleco: 'asignado',
+      asignacion_activa_id: nuevaAsigRef.id,
+      chofer_actual_nombre: nuevoChoferNombre.value.trim(),
+    },
+    { merge: true }
+  )
+
+  // Crear registro del día de inicio como pendiente de pago
+  await setDoc(doc(db, 'dias_registro', `${nuevaAsigRef.id}_${nuevoChoferInicio.value}`), {
+    asignacion_id: nuevaAsigRef.id,
+    chofer_nombre: nuevoChoferNombre.value.trim(),
+    fecha: nuevoChoferInicio.value,
+    estado: 'debe',
+    monto_bs: config.value?.tarifa_diaria || 10,
+  })
+
+  nuevoChoferNombre.value = ''
+  mostrarModalAsignar.value = false
+}
+
+async function marcarDiaAdmin(fecha, nuevoEstado) {
+  const asigId = config.value?.asignacion_activa_id
+  if (!asigId) return
+  const tarifa = config.value?.tarifa_diaria || 10
+
+  await setDoc(
+    doc(db, 'dias_registro', `${asigId}_${fecha}`),
+    {
+      asignacion_id: asigId,
+      chofer_nombre: config.value.chofer_actual_nombre,
+      fecha,
+      estado: nuevoEstado,
+      monto_bs: nuevoEstado === 'libre' ? 0 : tarifa,
+    },
+    { merge: true }
+  )
+  diaEditando.value = null
+}
+
+async function resolverDiaLibre(diaDocId, estadoFinal) {
+  await updateDoc(doc(db, 'dias_registro', diaDocId), {
+    estado: estadoFinal,
+    monto_bs: estadoFinal === 'libre' ? 0 : config.value?.tarifa_diaria || 10,
+  })
+}
+
+async function aprobarPagoManual(pago) {
+  const tarifa = config.value?.tarifa_diaria || 10
+  const dias = Math.max(1, Math.floor((pago.monto || tarifa) / tarifa))
+  const deudas = todosLosDias.value
+    .filter((d) => d.asignacion_id === pago.asignacion_id && d.estado === 'debe')
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+    .slice(0, dias)
+
+  for (const d of deudas) {
+    await updateDoc(doc(db, 'dias_registro', d.id), { estado: 'pagado', monto_bs: tarifa, pago_id: pago.id })
+  }
+  await updateDoc(doc(db, 'pagos', pago.id), { estado: 'aprobado' })
+}
+
+async function rechazarPagoManual(pagoId) {
+  await updateDoc(doc(db, 'pagos', pagoId), { estado: 'rechazado' })
+}
+
+async function subirQrConfig(e) {
+  const file = e.target.files?.[0]
+  if (!file) return
+  const { dataUrl } = await comprimirImagen(file, 600, 0.85)
+  formConfig.value.qr_cobro_url = dataUrl
+}
+
+async function guardarConfiguracion() {
+  await setDoc(doc(db, 'configuracion', 'general'), formConfig.value, { merge: true })
+  mostrarModalConfig.value = false
+}
+</script>
