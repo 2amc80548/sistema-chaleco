@@ -284,7 +284,6 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { doc, collection, query, where, onSnapshot, setDoc } from 'firebase/firestore'
 import { db } from '../firebase'
-import { hoyBolivia, formatearFechaCorta, comprimirImagen } from '../utils/helpers'
 import { hoyBolivia, formatearFechaCorta, comprimirImagen, horaActualBolivia } from '../utils/helpers'
 
 const cargandoInicial = ref(true)
