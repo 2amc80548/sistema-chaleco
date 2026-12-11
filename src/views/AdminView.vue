@@ -387,10 +387,14 @@ function claseEstadoDia(estado) {
 // Acciones de gestión del chaleco
 async function guardarChaleco() {
   if (config.value?.asignacion_activa_id) {
-    await updateDoc(doc(db, 'asignaciones', config.value.asignacion_activa_id), {
-      estado: 'finalizada',
-      fecha_fin: hoy,
-    })
+    try {
+      await updateDoc(doc(db, 'asignaciones', config.value.asignacion_activa_id), {
+        estado: 'finalizada',
+        fecha_fin: hoy,
+      })
+    } catch (e) {
+      // Si el documento anterior fue borrado manualmente, continúa igual
+    }
   }
   await updateDoc(doc(db, 'configuracion', 'general'), {
     estado_chaleco: 'guardado',
@@ -403,10 +407,14 @@ async function confirmarAsignacionChofer() {
   if (!nuevoChoferNombre.value.trim()) return
 
   if (config.value?.asignacion_activa_id) {
-    await updateDoc(doc(db, 'asignaciones', config.value.asignacion_activa_id), {
-      estado: 'finalizada',
-      fecha_fin: hoy,
-    })
+    try {
+      await updateDoc(doc(db, 'asignaciones', config.value.asignacion_activa_id), {
+        estado: 'finalizada',
+        fecha_fin: hoy,
+      })
+    } catch (e) {
+      // Ignora si la asignación anterior ya no existe en Firestore
+    }
   }
 
   const nuevaAsigRef = await addDoc(collection(db, 'asignaciones'), {
@@ -427,7 +435,6 @@ async function confirmarAsignacionChofer() {
     { merge: true }
   )
 
-  // Crear registro del día de inicio como pendiente de pago
   await setDoc(doc(db, 'dias_registro', `${nuevaAsigRef.id}_${nuevoChoferInicio.value}`), {
     asignacion_id: nuevaAsigRef.id,
     chofer_nombre: nuevoChoferNombre.value.trim(),
@@ -439,7 +446,6 @@ async function confirmarAsignacionChofer() {
   nuevoChoferNombre.value = ''
   mostrarModalAsignar.value = false
 }
-
 async function marcarDiaAdmin(fecha, nuevoEstado) {
   const asigId = config.value?.asignacion_activa_id
   if (!asigId) return
