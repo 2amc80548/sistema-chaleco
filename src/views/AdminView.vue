@@ -43,7 +43,7 @@
               </span>
             </div>
             <h2 class="text-xl font-bold text-stone-900 mt-1">
-              {{ config?.estado_chaleco === 'asignado' ? config.chofer_actual_nombre : 'Sin chofer asignado' }}
+              {{ config?.estado_chaleco === 'asignado' && config?.chofer_actual_nombre ? config.chofer_actual_nombre : 'Sin chofer asignado' }}
             </h2>
           </div>
 
@@ -56,7 +56,7 @@
               Recibir y guardar chaleco
             </button>
             <button
-              @click="mostrarModalAsignar = true"
+              @click="abrirModalAsignar"
               class="text-xs font-semibold bg-stone-900 hover:bg-stone-800 text-white px-4 py-2.5 rounded-xl transition"
             >
               {{ config?.estado_chaleco === 'asignado' ? 'Cambiar de chofer' : 'Entregar a chofer' }}
@@ -195,6 +195,7 @@
             </div>
           </div>
         </section>
+
         <!-- 5. Historial de Conductores -->
         <section class="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
           <div class="flex items-center justify-between">
@@ -264,7 +265,6 @@
             </div>
           </div>
         </section>
-
       </main>
     </template>
 
@@ -283,9 +283,13 @@
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
-          <button @click="mostrarModalAsignar = false" class="text-xs font-medium text-stone-500 px-3 py-2">Cancelar</button>
-          <button @click="confirmarAsignacionChofer" class="text-xs font-semibold bg-stone-900 text-white px-4 py-2 rounded-xl">
-            Guardar y activar
+          <button @click="mostrarModalAsignar = false" :disabled="guardandoChofer" class="text-xs font-medium text-stone-500 px-3 py-2">Cancelar</button>
+          <button
+            @click="confirmarAsignacionChofer"
+            :disabled="guardandoChofer || !nuevoChoferNombre.trim()"
+            class="text-xs font-semibold bg-stone-900 disabled:bg-stone-300 text-white px-4 py-2 rounded-xl"
+          >
+            {{ guardandoChofer ? 'Guardando...' : 'Guardar y activar' }}
           </button>
         </div>
       </div>
@@ -325,7 +329,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { doc, collection, query, where, onSnapshot, setDoc, updateDoc, addDoc } from 'firebase/firestore'
 import { db } from '../firebase'
 import { hoyBolivia, formatearFechaCorta, comprimirImagen } from '../utils/helpers'
@@ -352,6 +356,7 @@ const diaEditando = ref(null)
 const mostrarModalAsignar = ref(false)
 const nuevoChoferNombre = ref('')
 const nuevoChoferInicio = ref(hoy)
+const guardandoChofer = ref(false)
 
 const mostrarModalConfig = ref(false)
 const formConfig = ref({ titular_cuenta: '', tarifa_diaria: 10, modelo_ia: 'gemini-3.8-flash', qr_cobro_url: '' })
@@ -373,14 +378,12 @@ function iniciarEscuchas() {
     }
   })
 
-  // Escucha todos los días históricos para reportes totales y por rango
   onSnapshot(collection(db, 'dias_registro'), (snap) => {
     const lista = []
     snap.forEach((d) => lista.push({ id: d.id, ...d.data() }))
     todosLosDias.value = lista
   })
 
-  // Escucha pagos pendientes de revisión
   const qPagos = query(collection(db, 'pagos'), where('estado', '==', 'pendiente_revision'))
   onSnapshot(qPagos, (snap) => {
     const lista = []
@@ -388,7 +391,6 @@ function iniciarEscuchas() {
     pagosPendientes.value = lista
   })
 
-  // Escucha el historial de todos los conductores que usaron el chaleco
   onSnapshot(collection(db, 'asignaciones'), (snap) => {
     const lista = []
     snap.forEach((d) => lista.push({ id: d.id, ...d.data() }))
@@ -419,8 +421,9 @@ const metricasFiltradas = computed(() => {
     totalBs: diasPagados * tarifa,
     deudaBs: diasDebe * tarifa,
   }
+})
 
-  const historialConductores = computed(() => {
+const historialConductores = computed(() => {
   return asignaciones.value.map((asig) => {
     const tarifa = asig.tarifa_diaria || config.value?.tarifa_diaria || 10
     const diasAsig = todosLosDias.value
@@ -440,7 +443,6 @@ const metricasFiltradas = computed(() => {
       deudaPendienteBs: diasDebe * tarifa,
     }
   })
-})
 })
 
 // Calendario del chofer activo
@@ -486,6 +488,12 @@ function claseEstadoDia(estado) {
   }
 }
 
+function abrirModalAsignar() {
+  nuevoChoferNombre.value = ''
+  nuevoChoferInicio.value = hoyBolivia()
+  mostrarModalAsignar.value = true
+}
+
 // Acciones de gestión del chaleco
 async function guardarChaleco() {
   if (config.value?.asignacion_activa_id) {
@@ -495,59 +503,71 @@ async function guardarChaleco() {
         fecha_fin: hoy,
       })
     } catch (e) {
-      // Si el documento anterior fue borrado manualmente, continúa igual
+      // Ignora si el documento anterior fue eliminado manualmente
     }
   }
-  await updateDoc(doc(db, 'configuracion', 'general'), {
-    estado_chaleco: 'guardado',
-    asignacion_activa_id: null,
-    chofer_actual_nombre: '',
-  })
-}
-
-async function confirmarAsignacionChofer() {
-  if (!nuevoChoferNombre.value.trim()) return
-
-  if (config.value?.asignacion_activa_id) {
-    try {
-      await updateDoc(doc(db, 'asignaciones', config.value.asignacion_activa_id), {
-        estado: 'finalizada',
-        fecha_fin: hoy,
-      })
-    } catch (e) {
-      // Ignora si la asignación anterior ya no existe en Firestore
-    }
-  }
-
-  const nuevaAsigRef = await addDoc(collection(db, 'asignaciones'), {
-    chofer_nombre: nuevoChoferNombre.value.trim(),
-    tarifa_diaria: config.value?.tarifa_diaria || 10,
-    fecha_inicio: nuevoChoferInicio.value,
-    fecha_fin: null,
-    estado: 'activa',
-  })
-
   await setDoc(
     doc(db, 'configuracion', 'general'),
     {
-      estado_chaleco: 'asignado',
-      asignacion_activa_id: nuevaAsigRef.id,
-      chofer_actual_nombre: nuevoChoferNombre.value.trim(),
+      estado_chaleco: 'guardado',
+      asignacion_activa_id: null,
+      chofer_actual_nombre: '',
     },
     { merge: true }
   )
-
-  await setDoc(doc(db, 'dias_registro', `${nuevaAsigRef.id}_${nuevoChoferInicio.value}`), {
-    asignacion_id: nuevaAsigRef.id,
-    chofer_nombre: nuevoChoferNombre.value.trim(),
-    fecha: nuevoChoferInicio.value,
-    estado: 'debe',
-    monto_bs: config.value?.tarifa_diaria || 10,
-  })
-
-  nuevoChoferNombre.value = ''
-  mostrarModalAsignar.value = false
 }
+
+async function confirmarAsignacionChofer() {
+  const nombre = nuevoChoferNombre.value.trim()
+  if (!nombre || guardandoChofer.value) return
+
+  guardandoChofer.value = true
+  try {
+    if (config.value?.asignacion_activa_id) {
+      try {
+        await updateDoc(doc(db, 'asignaciones', config.value.asignacion_activa_id), {
+          estado: 'finalizada',
+          fecha_fin: hoy,
+        })
+      } catch (e) {
+        // Ignora si la asignación anterior ya no existe
+      }
+    }
+
+    const tarifaActual = config.value?.tarifa_diaria || 10
+    const nuevaAsigRef = await addDoc(collection(db, 'asignaciones'), {
+      chofer_nombre: nombre,
+      tarifa_diaria: tarifaActual,
+      fecha_inicio: nuevoChoferInicio.value,
+      fecha_fin: null,
+      estado: 'activa',
+    })
+
+    await setDoc(
+      doc(db, 'configuracion', 'general'),
+      {
+        estado_chaleco: 'asignado',
+        asignacion_activa_id: nuevaAsigRef.id,
+        chofer_actual_nombre: nombre,
+      },
+      { merge: true }
+    )
+
+    await setDoc(doc(db, 'dias_registro', `${nuevaAsigRef.id}_${nuevoChoferInicio.value}`), {
+      asignacion_id: nuevaAsigRef.id,
+      chofer_nombre: nombre,
+      fecha: nuevoChoferInicio.value,
+      estado: 'debe',
+      monto_bs: tarifaActual,
+    })
+
+    nuevoChoferNombre.value = ''
+    mostrarModalAsignar.value = false
+  } finally {
+    guardandoChofer.value = false
+  }
+}
+
 async function marcarDiaAdmin(fecha, nuevoEstado) {
   const asigId = config.value?.asignacion_activa_id
   if (!asigId) return
