@@ -291,9 +291,9 @@ const diaSeleccionado = ref(null)
 const subiendoPago = ref(false)
 const pasoActualSubida = ref(0)
 const pasosSubida = [
-  { texto: 'Optimizando captura de pantalla...', porcentaje: 30 },
-  { texto: 'Leyendo datos del banco...', porcentaje: 68 },
-  { texto: 'Actualizando tu calendario...', porcentaje: 92 },
+  { texto: 'Optimizando captura de pantalla...', porcentaje: 35 },
+  { texto: 'Leyendo datos del banco...', porcentaje: 72 },
+  { texto: 'Actualizando tu calendario...', porcentaje: 95 },
 ]
 const alertaResultado = ref(null)
 
@@ -458,7 +458,8 @@ async function procesarComprobante(e) {
   pasoActualSubida.value = 0
 
   try {
-    const { base64, dataUrl, mimeType } = await comprimirImagen(archivo)
+    // Compresión ligera optimizada para lectura rápida en 4G
+    const { base64, mimeType } = await comprimirImagen(archivo, 680, 0.68)
     pasoActualSubida.value = 1
 
     const res = await fetch('/api/validar-pago', {
@@ -467,7 +468,6 @@ async function procesarComprobante(e) {
       body: JSON.stringify({
         imagenBase64: base64,
         mimeType,
-        imagenUrl: dataUrl,
       }),
     })
 

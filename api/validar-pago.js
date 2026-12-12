@@ -49,7 +49,6 @@ export default async function handler(req, res) {
   try {
     const db = obtenerFirestoreAdmin()
 
-    // Limpia espacios o comillas accidentales en la variable de entorno
     const apiKeyLimpia = (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '')
     if (!apiKeyLimpia) {
       return res.status(500).json({ error: 'Falta la variable GEMINI_API_KEY en Vercel.' })
@@ -62,6 +61,9 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'No se recibió ninguna imagen del comprobante.' })
     }
 
+    const tipoMime = mimeType || 'image/jpeg'
+    const imagenUrlFinal = imagenUrl || `data:${tipoMime};base64,${imagenBase64}`
+
     const configSnap = await db.doc('configuracion/general').get()
     const config = configSnap.data()
 
@@ -69,42 +71,52 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'El chaleco no tiene un chofer asignado actualmente.' })
     }
 
-    const { asignacion_activa_id, chofer_actual_nombre, tarifa_diaria, titular_cuenta, modelo_ia } = config
+    const { asignacion_activa_id, chofer_actual_nombre, tarifa_diaria, titular_cuenta } = config
     const tarifa = tarifa_diaria || 10
 
-    let datosIA = null
-    let errorIA = false
-    let detalleErrorIA = ''
-
-    try {
-      const response = await ai.models.generateContent({
-        model: modelo_ia || 'gemini-3.8-flash',
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: 'Analiza esta captura de transferencia bancaria en Bolivia. Extrae monto, fecha (YYYY-MM-DD), número de transacción/referencia, destinatario y banco. Si está borrosa o no es comprobante, marca imagen_legible o es_comprobante en false.',
-              },
-              { inlineData: { data: imagenBase64, mimeType: mimeType || 'image/jpeg' } },
-            ],
+    // Ejecuta la lectura de IA y la consulta de días de Firebase en paralelo
+    const tareaIA = (async () => {
+      try {
+        const response = await ai.models.generateContent({
+          model: 'gemini-3.5-flash-lite',
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: 'Lee este comprobante bancario de Bolivia. Extrae monto, fecha (YYYY-MM-DD), número de transacción/referencia, destinatario y banco. Si está borrosa o no es comprobante, marca imagen_legible o es_comprobante en false.',
+                },
+                { inlineData: { data: imagenBase64, mimeType: tipoMime } },
+              ],
+            },
+          ],
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: comprobanteSchema,
+            temperature: 0,
           },
-        ],
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: comprobanteSchema,
-          temperature: 0.1,
-        },
-      })
-      if (!response?.text) {
-        throw new Error('La IA devolvió una respuesta vacía')
+        })
+        if (!response?.text) {
+          throw new Error('La IA devolvió una respuesta vacía')
+        }
+        return { datosIA: JSON.parse(response.text), errorIA: false, detalleErrorIA: '' }
+      } catch (err) {
+        console.error('Error al consultar Gemini:', err)
+        return {
+          datosIA: null,
+          errorIA: true,
+          detalleErrorIA: err.message || 'IA no disponible temporalmente',
+        }
       }
-      datosIA = JSON.parse(response.text)
-    } catch (err) {
-      console.error('Error al consultar Gemini:', err)
-      errorIA = true
-      detalleErrorIA = err.message || 'IA no disponible temporalmente'
-    }
+    })()
+
+    const tareaDias = db
+      .collection('dias_registro')
+      .where('asignacion_id', '==', asignacion_activa_id)
+      .get()
+
+    const [resultadoIA, diasSnap] = await Promise.all([tareaIA, tareaDias])
+    const { datosIA, errorIA, detalleErrorIA } = resultadoIA
 
     // Plan B: si la IA falla o la imagen no es legible, pasa a revisión manual
     if (errorIA || !datosIA?.es_comprobante || !datosIA?.imagen_legible) {
@@ -113,7 +125,7 @@ export default async function handler(req, res) {
         chofer_nombre: chofer_actual_nombre,
         monto: datosIA?.monto || 0,
         nro_transaccion: datosIA?.nro_transaccion || `REV_${Date.now()}`,
-        imagen_url: imagenUrl || '',
+        imagen_url: imagenUrlFinal,
         estado: 'pendiente_revision',
         motivo_revision: errorIA ? `Fallo IA: ${detalleErrorIA}` : 'Captura borrosa o poco legible',
         creado_en: FieldValue.serverTimestamp(),
@@ -159,7 +171,7 @@ export default async function handler(req, res) {
         chofer_nombre: chofer_actual_nombre,
         monto: datosIA.monto,
         nro_transaccion: nroOp || `REV_${Date.now()}`,
-        imagen_url: imagenUrl || '',
+        imagen_url: imagenUrlFinal,
         estado: 'pendiente_revision',
         motivo_revision: `Destinatario (${datosIA.destinatario}) no coincide con ${titular_cuenta}`,
         creado_en: FieldValue.serverTimestamp(),
@@ -171,12 +183,7 @@ export default async function handler(req, res) {
       })
     }
 
-    // Leer los días de la asignación y ordenarlos en memoria
-    const diasSnap = await db
-      .collection('dias_registro')
-      .where('asignacion_id', '==', asignacion_activa_id)
-      .get()
-
+    // Ordenar días ya obtenidos en paralelo
     const todosDias = []
     diasSnap.forEach((d) => todosDias.push({ ref: d.ref, ...d.data() }))
     todosDias.sort((a, b) => a.fecha.localeCompare(b.fecha))
@@ -224,7 +231,7 @@ export default async function handler(req, res) {
       monto: datosIA.monto,
       nro_transaccion: nroOp || `OP_${Date.now()}`,
       banco_origen: datosIA.banco_origen || 'Banco',
-      imagen_url: imagenUrl || '',
+      imagen_url: imagenUrlFinal,
       estado: 'aprobado',
       dias_cubiertos: diasCubiertos,
       creado_en: FieldValue.serverTimestamp(),
