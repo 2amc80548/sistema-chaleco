@@ -412,7 +412,7 @@ async function instalarApp() {
 
 onMounted(() => {
   window.addEventListener('beforeinstallprompt', manejarPromptInstalacion)
-
+  fetch('/api/cron-diario').catch(() => {})
   unsubConfig = onSnapshot(doc(db, 'configuracion', 'general'), (snap) => {
     config.value = snap.exists() ? snap.data() : { estado_chaleco: 'guardado' }
     cargandoInicial.value = false
