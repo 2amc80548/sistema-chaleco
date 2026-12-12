@@ -362,9 +362,8 @@ const resumen = computed(() => {
   }
 })
 
-// Verifica si hoy puede pedir día libre (no está pagado, adelantado ni libre ya)
+// Permite pedir día libre solo antes de las 10:00 AM (hora Bolivia)
 const puedePedirDiaLibreHoy = computed(() => {
-  // Solo permite solicitar antes de las 10:00 AM (hora de Bolivia)
   if (horaActualBolivia() >= 10) return false
 
   const regHoy = registrosDias.value.find((d) => d.fecha === hoy)
@@ -379,7 +378,7 @@ const nombreMesActual = computed(() =>
 
 const offsetPrimerDia = computed(() => {
   const primerDia = new Date(fechaVista.value.getFullYear(), fechaVista.value.getMonth(), 1).getDay()
-  return primerDia === 0 ? 6 : primerDia - 1 // Lunes = 0
+  return primerDia === 0 ? 6 : primerDia - 1
 })
 
 const diasDelMes = computed(() => {
@@ -434,7 +433,7 @@ function textoEstadoDia(estado) {
   return textos[estado] || 'Sin actividad'
 }
 
-// Subida y validación de comprobante
+// Subida y validación de comprobante (muestra el error real si falla el servidor)
 async function procesarComprobante(e) {
   const archivo = e.target.files?.[0]
   if (!archivo) return
@@ -453,20 +452,35 @@ async function procesarComprobante(e) {
       body: JSON.stringify({
         imagenBase64: base64,
         mimeType,
-        imagenUrl: dataUrl, // Guarda vista previa comprimida directamente
+        imagenUrl: dataUrl,
       }),
     })
 
     pasoActualSubida.value = 2
-    const data = await res.json()
+    const textoRespuesta = await res.text()
+    let data = {}
+    try {
+      data = JSON.parse(textoRespuesta)
+    } catch {
+      throw new Error(`Error del servidor (${res.status}). Revisa las variables y Logs en Vercel.`)
+    }
 
     if (!res.ok) {
-      alertaResultado.value = { tipo: 'error', mensaje: data.mensaje || data.error || 'No se pudo validar el comprobante.' }
+      alertaResultado.value = {
+        tipo: 'error',
+        mensaje: data.mensaje || data.error || `No se pudo validar el comprobante (${res.status}).`,
+      }
     } else {
       alertaResultado.value = { tipo: data.estado, mensaje: data.mensaje }
     }
   } catch (err) {
-    alertaResultado.value = { tipo: 'error', mensaje: 'Error de conexión. Revisa tu internet e intenta nuevamente.' }
+    alertaResultado.value = {
+      tipo: 'error',
+      mensaje:
+        err.message && err.message !== 'Failed to fetch'
+          ? err.message
+          : 'Error de conexión. Revisa tu internet e intenta nuevamente.',
+    }
   } finally {
     subiendoPago.value = false
     e.target.value = ''

@@ -1,15 +1,30 @@
 import { GoogleGenAI, Type } from '@google/genai'
 import admin from 'firebase-admin'
 
-if (!admin.apps.length) {
-  const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-  })
-}
+function obtenerFirestoreAdmin() {
+  if (!admin.apps.length) {
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT
+    if (!raw) {
+      throw new Error('Falta la variable FIREBASE_SERVICE_ACCOUNT en Vercel.')
+    }
 
-const db = admin.firestore()
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
+    let serviceAccount
+    try {
+      serviceAccount = JSON.parse(raw)
+    } catch {
+      throw new Error('FIREBASE_SERVICE_ACCOUNT en Vercel no es un JSON válido.')
+    }
+
+    if (serviceAccount.private_key) {
+      serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n')
+    }
+
+    admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount),
+    })
+  }
+  return admin.firestore()
+}
 
 const comprobanteSchema = {
   type: Type.OBJECT,
@@ -26,10 +41,24 @@ const comprobanteSchema = {
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' })
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Método no permitido' })
+  }
 
   try {
-    const { imagenBase64, mimeType, imagenUrl } = req.body
+    const db = obtenerFirestoreAdmin()
+
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(500).json({ error: 'Falta la variable GEMINI_API_KEY en Vercel.' })
+    }
+
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
+    const { imagenBase64, mimeType, imagenUrl } = req.body || {}
+
+    if (!imagenBase64) {
+      return res.status(400).json({ error: 'No se recibió ninguna imagen del comprobante.' })
+    }
+
     const configSnap = await db.doc('configuracion/general').get()
     const config = configSnap.data()
 
@@ -38,9 +67,11 @@ export default async function handler(req, res) {
     }
 
     const { asignacion_activa_id, chofer_actual_nombre, tarifa_diaria, titular_cuenta, modelo_ia } = config
+    const tarifa = tarifa_diaria || 10
 
     let datosIA = null
     let errorIA = false
+    let detalleErrorIA = ''
 
     try {
       const response = await ai.models.generateContent({
@@ -64,18 +95,21 @@ export default async function handler(req, res) {
       })
       datosIA = JSON.parse(response.text)
     } catch (err) {
+      console.error('Error al consultar Gemini:', err)
       errorIA = true
+      detalleErrorIA = err.message || 'IA no disponible temporalmente'
     }
 
+    // Plan B: si la IA falla o la imagen no es legible, pasa a revisión manual
     if (errorIA || !datosIA?.es_comprobante || !datosIA?.imagen_legible) {
       await db.collection('pagos').add({
         asignacion_id: asignacion_activa_id,
         chofer_nombre: chofer_actual_nombre,
         monto: datosIA?.monto || 0,
         nro_transaccion: datosIA?.nro_transaccion || `REV_${Date.now()}`,
-        imagen_url: imagenUrl,
+        imagen_url: imagenUrl || '',
         estado: 'pendiente_revision',
-        motivo_revision: errorIA ? 'IA no disponible temporalmente' : 'Captura borrosa o poco legible',
+        motivo_revision: errorIA ? `Fallo IA: ${detalleErrorIA}` : 'Captura borrosa o poco legible',
         creado_en: admin.firestore.FieldValue.serverTimestamp(),
       })
 
@@ -85,29 +119,32 @@ export default async function handler(req, res) {
       })
     }
 
-    // Verificar comprobante duplicado
-    const dupSnap = await db
-      .collection('pagos')
-      .where('nro_transaccion', '==', datosIA.nro_transaccion.trim())
-      .limit(1)
-      .get()
+    // Filtro anti-duplicados por número de transacción
+    const nroOp = (datosIA.nro_transaccion || '').trim()
+    if (nroOp) {
+      const dupSnap = await db
+        .collection('pagos')
+        .where('nro_transaccion', '==', nroOp)
+        .limit(1)
+        .get()
 
-    if (!dupSnap.empty) {
-      return res.status(400).json({
-        estado: 'rechazado',
-        mensaje: `Este comprobante (Op. ${datosIA.nro_transaccion}) ya fue registrado antes.`,
-      })
+      if (!dupSnap.empty) {
+        return res.status(400).json({
+          estado: 'rechazado',
+          mensaje: `Este comprobante (Op. ${nroOp}) ya fue registrado antes.`,
+        })
+      }
     }
 
-    const diasPagados = Math.floor(datosIA.monto / tarifa_diaria)
+    const diasPagados = Math.floor((datosIA.monto || 0) / tarifa)
     if (diasPagados < 1) {
       return res.status(400).json({
         estado: 'rechazado',
-        mensaje: `El monto (${datosIA.monto} Bs) es menor a la tarifa diaria de ${tarifa_diaria} Bs.`,
+        mensaje: `El monto (${datosIA.monto} Bs) es menor a la tarifa diaria de ${tarifa} Bs.`,
       })
     }
 
-    // Validar nombre parcial del titular
+    // Validar coincidencia parcial con el primer nombre del titular
     const primerNombreTitular = (titular_cuenta || '').toLowerCase().trim().split(' ')[0]
     const destinatarioLeido = (datosIA.destinatario || '').toLowerCase()
     if (primerNombreTitular && !destinatarioLeido.includes(primerNombreTitular)) {
@@ -115,8 +152,8 @@ export default async function handler(req, res) {
         asignacion_id: asignacion_activa_id,
         chofer_nombre: chofer_actual_nombre,
         monto: datosIA.monto,
-        nro_transaccion: datosIA.nro_transaccion.trim(),
-        imagen_url: imagenUrl,
+        nro_transaccion: nroOp || `REV_${Date.now()}`,
+        imagen_url: imagenUrl || '',
         estado: 'pendiente_revision',
         motivo_revision: `Destinatario (${datosIA.destinatario}) no coincide con ${titular_cuenta}`,
         creado_en: admin.firestore.FieldValue.serverTimestamp(),
@@ -128,14 +165,14 @@ export default async function handler(req, res) {
       })
     }
 
-    // Obtener días de la asignación y ordenar en memoria (sin índice compuesto)
+    // Leer los días de la asignación y ordenarlos en memoria (sin índices compuestos)
     const diasSnap = await db
       .collection('dias_registro')
       .where('asignacion_id', '==', asignacion_activa_id)
       .get()
 
     const todosDias = []
-    diasSnap.forEach((doc) => todosDias.push({ ref: doc.ref, ...doc.data() }))
+    diasSnap.forEach((d) => todosDias.push({ ref: d.ref, ...d.data() }))
     todosDias.sort((a, b) => a.fecha.localeCompare(b.fecha))
 
     const deudas = todosDias.filter((d) => d.estado === 'debe').slice(0, diasPagados)
@@ -144,7 +181,7 @@ export default async function handler(req, res) {
     const diasCubiertos = []
 
     for (const deuda of deudas) {
-      batch.update(deuda.ref, { estado: 'pagado', monto_bs: tarifa_diaria, pago_id: pagoRef.id })
+      batch.update(deuda.ref, { estado: 'pagado', monto_bs: tarifa, pago_id: pagoRef.id })
       diasCubiertos.push(deuda.fecha)
     }
 
@@ -166,7 +203,7 @@ export default async function handler(req, res) {
             chofer_nombre: chofer_actual_nombre,
             fecha: fechaStr,
             estado: 'adelantado',
-            monto_bs: tarifa_diaria,
+            monto_bs: tarifa,
             pago_id: pagoRef.id,
           },
           { merge: true }
@@ -179,9 +216,9 @@ export default async function handler(req, res) {
       asignacion_id: asignacion_activa_id,
       chofer_nombre: chofer_actual_nombre,
       monto: datosIA.monto,
-      nro_transaccion: datosIA.nro_transaccion.trim(),
+      nro_transaccion: nroOp || `OP_${Date.now()}`,
       banco_origen: datosIA.banco_origen || 'Banco',
-      imagen_url: imagenUrl,
+      imagen_url: imagenUrl || '',
       estado: 'aprobado',
       dias_cubiertos: diasCubiertos,
       creado_en: admin.firestore.FieldValue.serverTimestamp(),
@@ -194,7 +231,9 @@ export default async function handler(req, res) {
       mensaje: `Pago de ${datosIA.monto} Bs aprobado. Cubre ${diasPagados} día(s): ${diasCubiertos.join(', ')}.`,
     })
   } catch (error) {
-    console.error(error)
-    return res.status(500).json({ error: 'Error interno al procesar el comprobante.' })
+    console.error('Error en validar-pago:', error)
+    return res.status(500).json({
+      error: error.message || 'Error interno al procesar el comprobante.',
+    })
   }
 }
