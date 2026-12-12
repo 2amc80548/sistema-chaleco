@@ -1,54 +1,79 @@
 <template>
-  <div class="min-h-screen bg-stone-100 text-stone-900 pb-16">
+  <div class="min-h-screen bg-slate-200/75 text-slate-900 pb-16">
     <!-- Pantalla de acceso con PIN -->
-    <div v-if="!autenticado" class="min-h-screen flex items-center justify-center px-4">
-      <form @submit.prevent="verificarPin" class="bg-white w-full max-w-xs rounded-2xl border border-stone-200 p-6 space-y-4 shadow-xs">
-        <div>
-          <h1 class="text-lg font-bold text-stone-900">Panel Administrador</h1>
-          <p class="text-xs text-stone-500 mt-0.5">Ingresa tu PIN de gestión del chaleco</p>
+    <div v-if="!autenticado" class="min-h-screen flex items-center justify-center px-4 bg-slate-900">
+      <form @submit.prevent="verificarPin" class="bg-white w-full max-w-xs rounded-3xl p-6 space-y-5 shadow-2xl">
+        <div class="text-center space-y-1.5">
+          <div class="w-12 h-12 rounded-2xl bg-slate-900 text-emerald-400 mx-auto flex items-center justify-center">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <h1 class="text-lg font-bold text-slate-900">Panel Administrador</h1>
+          <p class="text-xs text-slate-500">Ingresa tu PIN de gestión del chaleco</p>
         </div>
         <input
           v-model="pinIngresado"
           type="password"
           inputmode="numeric"
           placeholder="••••"
-          class="w-full text-center tracking-[0.4em] text-lg font-bold border border-stone-300 rounded-xl py-2.5 focus:outline-none focus:border-stone-900"
+          class="w-full text-center tracking-[0.4em] text-lg font-bold bg-slate-50 border border-slate-300 rounded-xl py-2.5 focus:outline-none focus:border-slate-900"
         />
-        <p v-if="errorPin" class="text-xs text-rose-600 text-center">PIN incorrecto</p>
-        <button type="submit" class="w-full bg-stone-900 text-white font-semibold text-sm py-2.5 rounded-xl hover:bg-stone-800">
-          Entrar
+        <p v-if="errorPin" class="text-xs font-medium text-rose-600 text-center">PIN incorrecto</p>
+        <button type="submit" class="w-full bg-slate-900 text-white font-semibold text-sm py-3 rounded-xl hover:bg-slate-800 transition">
+          Entrar al panel
         </button>
       </form>
     </div>
 
     <!-- Panel Principal -->
     <template v-else>
-      <header class="bg-white border-b border-stone-200 sticky top-0 z-20">
+      <header class="bg-slate-900 text-white sticky top-0 z-20 shadow-sm">
         <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
-          <span class="font-bold text-sm tracking-tight">Administración · Chaleco</span>
-          <button @click="abrirModalConfig" class="text-xs font-medium text-stone-600 hover:text-stone-900 bg-stone-100 px-3 py-1.5 rounded-lg">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+            </div>
+            <span class="font-bold text-sm tracking-tight">Administración · Chaleco</span>
+          </div>
+
+          <button @click="abrirModalConfig" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-100 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg transition">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h6v6H3V3zm12 0h6v6h-6V3zM3 15h6v6H3v-6zm12 3h3v3h-3v-3zm3-3h3v3h-3v-3zm-3 0h.01" />
+            </svg>
             Configurar QR
           </button>
         </div>
       </header>
 
       <main class="max-w-3xl mx-auto px-4 pt-6 space-y-6">
-        <!-- Aviso temporal de confirmación -->
-        <div v-if="mensajeAdmin" class="bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium px-4 py-3 rounded-xl flex items-center justify-between">
-          <span>{{ mensajeAdmin }}</span>
-          <button @click="mensajeAdmin = ''" class="font-bold opacity-60 hover:opacity-100">✕</button>
+        <!-- Aviso temporal -->
+        <div v-if="mensajeAdmin" class="bg-emerald-900 text-emerald-50 text-xs font-medium px-4 py-3 rounded-xl flex items-center justify-between shadow-sm">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span>{{ mensajeAdmin }}</span>
+          </div>
+          <button @click="mensajeAdmin = ''" class="text-emerald-300 hover:text-white">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
         </div>
 
-        <!-- 1. Estado del Chaleco y Cambio de Chofer -->
-        <section class="bg-white rounded-2xl border border-stone-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <!-- 1. Estado del Chaleco -->
+        <section class="bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 text-white rounded-2xl p-5 shadow-lg shadow-slate-900/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full" :class="config?.estado_chaleco === 'asignado' ? 'bg-emerald-600' : 'bg-stone-400'"></span>
-              <span class="text-xs font-semibold uppercase tracking-wider text-stone-500">
+              <span class="w-2.5 h-2.5 rounded-full" :class="config?.estado_chaleco === 'asignado' ? 'bg-emerald-400' : 'bg-slate-400'"></span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">
                 {{ config?.estado_chaleco === 'asignado' ? 'Chaleco en uso' : 'Chaleco guardado' }}
               </span>
             </div>
-            <h2 class="text-xl font-bold text-stone-900 mt-1">
+            <h2 class="text-xl font-bold mt-1">
               {{ config?.estado_chaleco === 'asignado' && config?.chofer_actual_nombre ? config.chofer_actual_nombre : 'Sin chofer asignado' }}
             </h2>
           </div>
@@ -57,13 +82,13 @@
             <button
               v-if="config?.estado_chaleco === 'asignado'"
               @click="guardarChaleco"
-              class="text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-stone-800 px-3.5 py-2.5 rounded-xl transition"
+              class="text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/15 text-white px-3.5 py-2.5 rounded-xl transition"
             >
-              Recibir y guardar chaleco
+              Recibir y guardar
             </button>
             <button
               @click="abrirModalAsignar"
-              class="text-xs font-semibold bg-stone-900 hover:bg-stone-800 text-white px-4 py-2.5 rounded-xl transition"
+              class="text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2.5 rounded-xl transition"
             >
               {{ config?.estado_chaleco === 'asignado' ? 'Cambiar de chofer' : 'Entregar a chofer' }}
             </button>
@@ -72,29 +97,33 @@
 
         <!-- 2. Alertas Pendientes de Aprobación -->
         <section v-if="pagosPendientes.length || diasLibresPendientes.length" class="space-y-3">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-700">Requieren tu revisión</h3>
+          <div class="flex items-center gap-2 text-amber-800">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <h3 class="text-xs font-bold uppercase tracking-wider">Requieren tu revisión</h3>
+          </div>
 
           <!-- Comprobantes en revisión -->
-          <div v-for="pago in pagosPendientes" :key="pago.id" class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 justify-between">
+          <div v-for="pago in pagosPendientes" :key="pago.id" class="bg-amber-50 border border-amber-300/80 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 justify-between shadow-xs">
             <div class="flex gap-3 min-w-0">
               <button
                 v-if="pago.imagen_url"
                 @click="abrirVisor(pago.imagen_url, `Comprobante · ${pago.chofer_nombre}`, pago.motivo_revision)"
-                class="relative shrink-0 group cursor-pointer"
-                title="Toca para ampliar"
+                class="relative shrink-0 cursor-pointer"
               >
-                <img :src="pago.imagen_url" class="w-16 h-20 object-cover rounded-lg border border-amber-300" />
-                <span class="absolute inset-x-0 bottom-0 bg-stone-900/75 text-white text-[9px] text-center py-0.5 rounded-b-lg">
+                <img :src="pago.imagen_url" class="w-16 h-20 object-cover rounded-xl border border-amber-300" />
+                <span class="absolute inset-x-0 bottom-0 bg-slate-900/80 text-white text-[9px] font-semibold text-center py-0.5 rounded-b-xl">
                   Ampliar
                 </span>
               </button>
 
               <div class="text-xs space-y-1.5 min-w-0">
-                <span class="inline-block font-bold text-amber-900">Comprobante en revisión · {{ pago.chofer_nombre }}</span>
-                <p class="text-amber-800 break-words line-clamp-2">{{ pago.motivo_revision }}</p>
+                <span class="inline-block font-bold text-amber-950">Comprobante en revisión · {{ pago.chofer_nombre }}</span>
+                <p class="text-amber-900 break-words">{{ pago.motivo_revision }}</p>
 
                 <div class="flex flex-wrap items-center gap-2 pt-1">
-                  <label class="text-[11px] font-medium text-stone-700">Monto a aprobar (Bs):</label>
+                  <label class="text-[11px] font-semibold text-slate-700">Monto a aprobar (Bs):</label>
                   <input
                     v-model.number="montosAprobacion[pago.id]"
                     type="number"
@@ -105,7 +134,7 @@
                   <button
                     v-if="pago.imagen_url"
                     @click="abrirVisor(pago.imagen_url, `Comprobante · ${pago.chofer_nombre}`, `Monto leído: ${pago.monto} Bs`)"
-                    class="text-[11px] font-semibold text-stone-800 underline"
+                    class="text-[11px] font-semibold text-slate-800 underline"
                   >
                     Ver imagen grande
                   </button>
@@ -114,93 +143,101 @@
             </div>
 
             <div class="flex sm:flex-col justify-end gap-2 shrink-0">
-              <button @click="aprobarPagoManual(pago)" class="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg">
+              <button @click="aprobarPagoManual(pago)" class="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl transition">
                 Aprobar pago
               </button>
-              <button @click="rechazarPagoManual(pago.id)" class="text-xs font-semibold bg-white border border-stone-300 text-stone-700 px-3 py-1.5 rounded-lg">
+              <button @click="rechazarPagoManual(pago.id)" class="text-xs font-semibold bg-white border border-slate-300 text-slate-700 px-3.5 py-2 rounded-xl transition">
                 Rechazar
               </button>
             </div>
           </div>
 
           <!-- Solicitudes de días sin trabajo -->
-          <div v-for="dia in diasLibresPendientes" :key="dia.id" class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 justify-between">
+          <div v-for="dia in diasLibresPendientes" :key="dia.id" class="bg-amber-50 border border-amber-300/80 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 justify-between shadow-xs">
             <div class="flex gap-3">
               <button
                 v-if="dia.dia_libre_info?.foto_url"
                 @click="abrirVisor(dia.dia_libre_info.foto_url, `Evidencia día libre · ${formatearFechaCorta(dia.fecha)}`, dia.dia_libre_info?.motivo)"
                 class="relative shrink-0 cursor-pointer"
               >
-                <img :src="dia.dia_libre_info.foto_url" class="w-16 h-20 object-cover rounded-lg border border-amber-300" />
-                <span class="absolute inset-x-0 bottom-0 bg-stone-900/75 text-white text-[9px] text-center py-0.5 rounded-b-lg">
+                <img :src="dia.dia_libre_info.foto_url" class="w-16 h-20 object-cover rounded-xl border border-amber-300" />
+                <span class="absolute inset-x-0 bottom-0 bg-slate-900/80 text-white text-[9px] font-semibold text-center py-0.5 rounded-b-xl">
                   Ampliar
                 </span>
               </button>
               <div class="text-xs space-y-1">
-                <span class="inline-block font-bold text-amber-900">Solicitud día libre · {{ formatearFechaCorta(dia.fecha) }}</span>
-                <p class="text-stone-700">Chofer: {{ dia.chofer_nombre }}</p>
-                <p class="text-stone-600">Motivo: "{{ dia.dia_libre_info?.motivo }}"</p>
+                <span class="inline-block font-bold text-amber-950">Solicitud día libre · {{ formatearFechaCorta(dia.fecha) }}</span>
+                <p class="text-slate-700">Chofer: {{ dia.chofer_nombre }}</p>
+                <p class="text-slate-600">Motivo: "{{ dia.dia_libre_info?.motivo }}"</p>
               </div>
             </div>
             <div class="flex sm:flex-col justify-end gap-2 shrink-0">
-              <button @click="resolverDiaLibre(dia.id, 'libre')" class="text-xs font-semibold bg-stone-900 text-white px-3 py-1.5 rounded-lg">
+              <button @click="resolverDiaLibre(dia.id, 'libre')" class="text-xs font-semibold bg-slate-900 text-white px-3.5 py-2 rounded-xl">
                 Aprobar libre (0 Bs)
               </button>
-              <button @click="resolverDiaLibre(dia.id, 'debe')" class="text-xs font-semibold bg-white border border-rose-300 text-rose-700 px-3 py-1.5 rounded-lg">
-                Rechazar (Cobrar 10 Bs)
+              <button @click="resolverDiaLibre(dia.id, 'debe')" class="text-xs font-semibold bg-white border border-rose-300 text-rose-700 px-3.5 py-2 rounded-xl">
+                Rechazar (Cobrar)
               </button>
             </div>
           </div>
         </section>
 
-        <!-- 3. Reporte Histórico y Filtro por Rango de Fechas -->
-        <section class="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+        <!-- 3. Reporte Histórico y Filtro por Fechas -->
+        <section class="bg-slate-50 rounded-2xl border border-slate-300/70 p-5 space-y-4 shadow-xs">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h3 class="font-bold text-sm text-stone-900">Resumen de Ingresos y Días</h3>
+            <h3 class="font-bold text-sm text-slate-900">Resumen de Ingresos y Días</h3>
             <div class="flex items-center gap-2 text-xs">
-              <input v-model="filtroDesde" type="date" class="border border-stone-200 rounded-lg px-2 py-1" />
-              <span class="text-stone-400">a</span>
-              <input v-model="filtroHasta" type="date" class="border border-stone-200 rounded-lg px-2 py-1" />
-              <button v-if="filtroDesde || filtroHasta" @click="filtroDesde = ''; filtroHasta = ''" class="text-stone-500 underline">
+              <input v-model="filtroDesde" type="date" class="bg-white border border-slate-300 rounded-lg px-2 py-1" />
+              <span class="text-slate-400">a</span>
+              <input v-model="filtroHasta" type="date" class="bg-white border border-slate-300 rounded-lg px-2 py-1" />
+              <button v-if="filtroDesde || filtroHasta" @click="filtroDesde = ''; filtroHasta = ''" class="text-slate-600 font-semibold underline">
                 Todo
               </button>
             </div>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="bg-stone-50 p-3.5 rounded-xl border border-stone-100">
-              <p class="text-[11px] text-stone-500">Total recaudado</p>
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200/80">
+              <p class="text-[11px] font-medium text-slate-500">Total recaudado</p>
               <p class="text-xl font-bold text-emerald-700 tabular-nums mt-0.5">{{ metricasFiltradas.totalBs }} Bs</p>
             </div>
-            <div class="bg-stone-50 p-3.5 rounded-xl border border-stone-100">
-              <p class="text-[11px] text-stone-500">Días pagados</p>
-              <p class="text-xl font-bold text-stone-900 tabular-nums mt-0.5">{{ metricasFiltradas.diasPagados }}</p>
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200/80">
+              <p class="text-[11px] font-medium text-slate-500">Días pagados</p>
+              <p class="text-xl font-bold text-slate-900 tabular-nums mt-0.5">{{ metricasFiltradas.diasPagados }}</p>
             </div>
-            <div class="bg-stone-50 p-3.5 rounded-xl border border-stone-100">
-              <p class="text-[11px] text-stone-500">Días libres (0 Bs)</p>
-              <p class="text-xl font-bold text-stone-600 tabular-nums mt-0.5">{{ metricasFiltradas.diasLibres }}</p>
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200/80">
+              <p class="text-[11px] font-medium text-slate-500">Días libres (0 Bs)</p>
+              <p class="text-xl font-bold text-slate-600 tabular-nums mt-0.5">{{ metricasFiltradas.diasLibres }}</p>
             </div>
-            <div class="bg-stone-50 p-3.5 rounded-xl border border-stone-100">
-              <p class="text-[11px] text-stone-500">Por cobrar</p>
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200/80">
+              <p class="text-[11px] font-medium text-slate-500">Por cobrar</p>
               <p class="text-xl font-bold text-rose-600 tabular-nums mt-0.5">{{ metricasFiltradas.deudaBs }} Bs</p>
             </div>
           </div>
         </section>
 
         <!-- 4. Calendario Interactivo del Chofer Actual -->
-        <section v-if="config?.estado_chaleco === 'asignado'" class="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+        <section v-if="config?.estado_chaleco === 'asignado'" class="bg-slate-50 rounded-2xl border border-slate-300/70 p-5 space-y-4 shadow-xs">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="font-bold text-sm text-stone-900 capitalize">Calendario · {{ nombreMesActual }}</h3>
-              <p class="text-xs text-stone-500">Toca un día para ver su comprobante, marcar efectivo o día libre</p>
+              <h3 class="font-bold text-sm text-slate-900 capitalize">Calendario actual · {{ nombreMesActual }}</h3>
+              <p class="text-xs text-slate-500">Toca un día para ver su comprobante o editar su estado</p>
             </div>
             <div class="flex gap-1">
-              <button @click="cambiarMes(-1)" class="px-2.5 py-1 rounded-lg bg-stone-100 text-xs font-bold">‹</button>
-              <button @click="cambiarMes(1)" class="px-2.5 py-1 rounded-lg bg-stone-100 text-xs font-bold">›</button>
+              <button @click="cambiarMes(-1)" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600" aria-label="Mes anterior">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <button @click="cambiarMes(1)" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600" aria-label="Mes siguiente">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
             </div>
           </div>
 
-          <div class="grid grid-cols-7 text-center text-[11px] font-medium text-stone-400">
+          <div class="grid grid-cols-7 text-center text-[11px] font-semibold text-slate-400">
             <span>Lu</span><span>Ma</span><span>Mi</span><span>Ju</span><span>Vi</span><span>Sá</span><span>Do</span>
           </div>
 
@@ -210,25 +247,24 @@
               v-for="dia in diasDelMes"
               :key="dia.fecha"
               @click="diaEditando = dia"
-              class="h-12 rounded-xl border flex flex-col items-center justify-center text-xs font-semibold tabular-nums transition"
+              class="h-12 rounded-xl border flex flex-col items-center justify-center text-xs font-bold tabular-nums transition"
               :class="claseEstadoDia(dia.registro?.estado)"
             >
               <span>{{ dia.numero }}</span>
-              <span class="text-[9px] font-normal opacity-80">
-                {{ dia.registro?.estado === 'pagado' ? '10 Bs' : dia.registro?.estado === 'adelantado' ? 'Adel.' : dia.registro?.estado === 'debe' ? 'Debe' : dia.registro?.estado === 'libre' ? 'Libre' : '' }}
+              <span class="text-[9px] font-semibold opacity-80">
+                {{ dia.registro?.estado === 'pagado' ? `${dia.registro.monto_bs || 10} Bs` : dia.registro?.estado === 'adelantado' ? 'Adel.' : dia.registro?.estado === 'debe' ? 'Debe' : dia.registro?.estado === 'libre' ? 'Libre' : '' }}
               </span>
             </button>
           </div>
 
-          <!-- Acciones rápidas y comprobante del día seleccionado -->
-          <div v-if="diaEditando" class="bg-stone-50 border border-stone-200 rounded-xl p-4 space-y-3">
+          <!-- Acciones sobre el día seleccionado (con advertencia si ya estaba pagado) -->
+          <div v-if="diaEditando" class="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-2xs">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <p class="text-xs font-bold text-stone-900">Fecha: {{ formatearFechaCorta(diaEditando.fecha) }}</p>
-                <p class="text-xs text-stone-500">Estado actual: {{ diaEditando.registro?.estado || 'Sin registro' }}</p>
+                <p class="text-xs font-bold text-slate-900">Fecha: {{ formatearFechaCorta(diaEditando.fecha) }}</p>
+                <p class="text-xs text-slate-500">Estado actual: {{ etiquetaEstado(diaEditando.registro?.estado) }}</p>
               </div>
 
-              <!-- Ver comprobante si este día fue cubierto por un pago con imagen -->
               <button
                 v-if="pagoDelDiaEditando?.imagen_url"
                 @click="abrirVisor(
@@ -236,12 +272,15 @@
                   `Comprobante · ${pagoDelDiaEditando.monto} Bs (${pagoDelDiaEditando.banco_origen || 'QR'})`,
                   `Op. ${pagoDelDiaEditando.nro_transaccion || 'N/A'} · Cubre: ${(pagoDelDiaEditando.dias_cubiertos || []).join(', ')}`
                 )"
-                class="self-start sm:self-auto text-xs font-semibold bg-stone-900 text-white px-3 py-1.5 rounded-lg"
+                class="self-start sm:self-auto inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-900 text-white px-3 py-1.5 rounded-lg"
               >
+                <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
                 Ver comprobante ({{ pagoDelDiaEditando.monto }} Bs)
               </button>
 
-              <!-- Ver foto si fue día libre con evidencia -->
               <button
                 v-else-if="diaEditando.registro?.dia_libre_info?.foto_url"
                 @click="abrirVisor(
@@ -249,149 +288,140 @@
                   `Evidencia día libre · ${formatearFechaCorta(diaEditando.fecha)}`,
                   diaEditando.registro.dia_libre_info.motivo
                 )"
-                class="self-start sm:self-auto text-xs font-semibold bg-stone-800 text-white px-3 py-1.5 rounded-lg"
+                class="self-start sm:self-auto text-xs font-semibold bg-slate-800 text-white px-3 py-1.5 rounded-lg"
               >
                 Ver foto de día libre
               </button>
             </div>
 
-            <div class="flex flex-wrap gap-2 pt-1 border-t border-stone-200/70">
-              <button @click="marcarDiaAdmin(diaEditando.fecha, 'pagado')" class="text-xs font-semibold bg-emerald-600 text-white px-3 py-1.5 rounded-lg">
-                Cobrado en efectivo (10 Bs)
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+              <button @click="solicitarCambioDia(diaEditando, 'pagado')" class="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg transition">
+                Cobrado en efectivo ({{ config.tarifa_diaria || 10 }} Bs)
               </button>
-              <button @click="marcarDiaAdmin(diaEditando.fecha, 'libre')" class="text-xs font-semibold bg-stone-700 text-white px-3 py-1.5 rounded-lg">
+              <button @click="solicitarCambioDia(diaEditando, 'libre')" class="text-xs font-semibold bg-slate-700 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg transition">
                 No trabajó (0 Bs)
               </button>
-              <button @click="marcarDiaAdmin(diaEditando.fecha, 'debe')" class="text-xs font-semibold bg-rose-100 text-rose-800 px-3 py-1.5 rounded-lg">
+              <button @click="solicitarCambioDia(diaEditando, 'debe')" class="text-xs font-semibold bg-rose-100 hover:bg-rose-200 text-rose-800 px-3 py-1.5 rounded-lg transition">
                 Marcar deuda
               </button>
             </div>
           </div>
         </section>
 
-        <!-- 5. Botón Compacto: Comprobantes Recibidos (Para auditar aprobaciones automáticas y manuales) -->
-        <section class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
-          <button
-            @click="mostrarComprobantes = !mostrarComprobantes"
-            class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-stone-50 transition"
-          >
-            <div class="flex items-center gap-2.5">
-              <span class="font-bold text-sm text-stone-900">Comprobantes recibidos</span>
-              <span class="text-xs font-medium bg-stone-100 text-stone-600 px-2 py-0.5 rounded-md tabular-nums">
-                {{ todosLosPagos.length }}
-              </span>
-            </div>
-            <span class="text-stone-400 text-xs font-bold">{{ mostrarComprobantes ? '▲' : '▼' }}</span>
-          </button>
-
-          <div v-if="mostrarComprobantes" class="border-t border-stone-100 px-5 py-3">
-            <p v-if="!todosLosPagos.length" class="text-xs text-stone-400 text-center py-4">
-              Aún no se han subido comprobantes.
-            </p>
-
-            <div v-else class="divide-y divide-stone-100">
-              <div v-for="pago in todosLosPagos" :key="pago.id" class="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3">
-                <div class="min-w-0 text-xs space-y-0.5">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="font-bold text-stone-900 tabular-nums">{{ pago.monto }} Bs</span>
-                    <span class="text-stone-600">· {{ pago.chofer_nombre }}</span>
-                    <span
-                      class="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                      :class="{
-                        'bg-emerald-100 text-emerald-800': pago.estado === 'aprobado',
-                        'bg-amber-100 text-amber-800': pago.estado === 'pendiente_revision',
-                        'bg-rose-100 text-rose-800': pago.estado === 'rechazado',
-                      }"
-                    >
-                      {{ pago.estado === 'aprobado' ? 'Aprobado' : pago.estado === 'pendiente_revision' ? 'En revisión' : 'Rechazado' }}
-                    </span>
-                  </div>
-                  <p class="text-[11px] text-stone-500 truncate">
-                    {{ pago.banco_origen || 'Transferencia' }} · Op. {{ pago.nro_transaccion || 'N/A' }}
-                    <template v-if="pago.dias_cubiertos?.length">
-                      · Días: {{ pago.dias_cubiertos.join(', ') }}
-                    </template>
-                  </p>
-                </div>
-
-                <button
-                  v-if="pago.imagen_url"
-                  @click="abrirVisor(
-                    pago.imagen_url,
-                    `${pago.chofer_nombre} · ${pago.monto} Bs (${pago.estado})`,
-                    `Op. ${pago.nro_transaccion || 'N/A'} · ${pago.dias_cubiertos?.length ? 'Días: ' + pago.dias_cubiertos.join(', ') : (pago.motivo_revision || '')}`
-                  )"
-                  class="shrink-0 text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-stone-800 px-3 py-1.5 rounded-lg transition"
-                >
-                  Ver foto
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 6. Botón Compacto: Historial de Conductores -->
-        <section class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+        <!-- 5. Historial de Conductores (Nombres compactos -> al abrir muestra Calendario con comprobante al toque) -->
+        <section class="bg-slate-50 rounded-2xl border border-slate-300/70 overflow-hidden shadow-xs">
           <button
             @click="mostrarHistorial = !mostrarHistorial"
-            class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-stone-50 transition"
+            class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-100/80 transition"
           >
             <div class="flex items-center gap-2.5">
-              <span class="font-bold text-sm text-stone-900">Historial de conductores</span>
-              <span class="text-xs font-medium bg-stone-100 text-stone-600 px-2 py-0.5 rounded-md tabular-nums">
+              <svg class="w-5 h-5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span class="font-bold text-sm text-slate-900">Historial de conductores</span>
+              <span class="text-xs font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md tabular-nums">
                 {{ historialConductores.length }}
               </span>
             </div>
-            <span class="text-stone-400 text-xs font-bold">{{ mostrarHistorial ? '▲' : '▼' }}</span>
+            <svg class="w-4 h-4 text-slate-500 transition-transform" :class="{ 'rotate-180': mostrarHistorial }" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
           </button>
 
-          <div v-if="mostrarHistorial" class="border-t border-stone-100 px-5 py-3">
-            <p v-if="!historialConductores.length" class="text-xs text-stone-400 text-center py-4">
+          <div v-if="mostrarHistorial" class="border-t border-slate-200 bg-white px-5 py-3">
+            <p v-if="!historialConductores.length" class="text-xs text-slate-400 text-center py-4">
               Aún no hay conductores registrados.
             </p>
 
-            <div v-else class="divide-y divide-stone-100">
+            <div v-else class="divide-y divide-slate-100">
               <div v-for="item in historialConductores" :key="item.id" class="py-2.5 first:pt-1 last:pb-1">
+                <!-- Solo nombre y estado -->
                 <button
-                  @click="historialExpandidoId = historialExpandidoId === item.id ? null : item.id"
-                  class="w-full flex items-center justify-between text-left py-1"
+                  @click="alternarConductorHistorial(item)"
+                  class="w-full flex items-center justify-between text-left py-1.5"
                 >
                   <div class="flex items-center gap-2">
-                    <span class="font-semibold text-sm text-stone-900">{{ item.chofer_nombre }}</span>
+                    <span class="font-bold text-sm text-slate-900">{{ item.chofer_nombre }}</span>
                     <span
                       class="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                      :class="item.estado === 'activa' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-600'"
+                      :class="item.estado === 'activa' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'"
                     >
                       {{ item.estado === 'activa' ? 'Actual' : 'Finalizado' }}
                     </span>
                   </div>
-                  <span class="text-stone-400 text-[11px]">{{ historialExpandidoId === item.id ? 'Ocultar' : 'Ver detalle' }}</span>
+                  <svg class="w-4 h-4 text-slate-400 transition-transform" :class="{ 'rotate-180': historialExpandidoId === item.id }" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
                 </button>
 
-                <div v-if="historialExpandidoId === item.id" class="mt-2 bg-stone-50 rounded-xl p-3.5 border border-stone-200/70 space-y-2.5 text-xs">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <p class="text-stone-600">
-                      Periodo: <strong>{{ formatearFechaCorta(item.fecha_inicio) }}</strong> al <strong>{{ item.fecha_fin ? formatearFechaCorta(item.fecha_fin) : 'presente' }}</strong>
+                <!-- Contenido expandido: Resumen + Calendario interactivo de este conductor -->
+                <div v-if="historialExpandidoId === item.id" class="mt-2.5 bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <p class="text-slate-600">
+                      Del <strong>{{ formatearFechaCorta(item.fecha_inicio) }}</strong> al <strong>{{ item.fecha_fin ? formatearFechaCorta(item.fecha_fin) : 'presente' }}</strong>
                     </p>
-                    <p class="font-bold text-emerald-700 tabular-nums">{{ item.totalRecaudadoBs }} Bs recaudados</p>
+                    <p class="font-bold text-emerald-700 tabular-nums text-sm">{{ item.totalRecaudadoBs }} Bs recaudados</p>
                   </div>
 
-                  <p class="text-stone-500 tabular-nums">
-                    {{ item.diasTrabajados }} días trabajados · {{ item.diasLibres }} libres
-                    <span v-if="item.deudaPendienteBs > 0" class="text-rose-600 font-semibold">
-                      · Debe {{ item.deudaPendienteBs }} Bs
-                    </span>
-                  </p>
+                  <div class="grid grid-cols-3 gap-2 text-center text-[11px] tabular-nums">
+                    <div class="bg-white rounded-xl p-2 border border-slate-200/80">
+                      <p class="text-slate-500">Trabajados</p>
+                      <p class="font-bold text-slate-900 text-sm">{{ item.diasTrabajados }}</p>
+                    </div>
+                    <div class="bg-white rounded-xl p-2 border border-slate-200/80">
+                      <p class="text-slate-500">Libres</p>
+                      <p class="font-bold text-slate-700 text-sm">{{ item.diasLibres }}</p>
+                    </div>
+                    <div class="bg-white rounded-xl p-2 border border-slate-200/80">
+                      <p class="text-slate-500">Debe</p>
+                      <p class="font-bold text-rose-600 text-sm">{{ item.deudaPendienteBs }} Bs</p>
+                    </div>
+                  </div>
 
-                  <div v-if="item.diasAsig.length" class="flex flex-wrap gap-1.5 pt-1">
-                    <span
-                      v-for="dia in item.diasAsig"
-                      :key="dia.id"
-                      class="text-[11px] px-2 py-0.5 rounded-md border tabular-nums"
-                      :class="claseEstadoDia(dia.estado)"
-                    >
-                      {{ formatearFechaCorta(dia.fecha) }} ({{ dia.estado }})
-                    </span>
+                  <!-- Calendario de pagos de este conductor -->
+                  <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3">
+                    <div class="flex items-center justify-between">
+                      <div>
+                        <p class="font-bold text-xs text-slate-900 capitalize">{{ nombreMesHistorial }}</p>
+                        <p class="text-[11px] text-slate-500">Toca cualquier día marcado para ver su pago y comprobante</p>
+                      </div>
+                      <div class="flex gap-1">
+                        <button @click="cambiarMesHistorial(-1)" class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600">
+                          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                          </svg>
+                        </button>
+                        <button @click="cambiarMesHistorial(1)" class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600">
+                          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-7 text-center text-[10px] font-semibold text-slate-400">
+                      <span>Lu</span><span>Ma</span><span>Mi</span><span>Ju</span><span>Vi</span><span>Sá</span><span>Do</span>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1">
+                      <div v-for="n in offsetMesHistorial" :key="'hist-empty-' + n"></div>
+                      <button
+                        v-for="dia in diasMesHistorial(item)"
+                        :key="dia.fecha"
+                        @click="dia.registro && abrirDetalleDiaHistorial(dia, item)"
+                        :disabled="!dia.registro"
+                        class="h-10 rounded-lg border flex flex-col items-center justify-center text-[11px] font-bold tabular-nums transition"
+                        :class="[
+                          claseEstadoDia(dia.registro?.estado),
+                          dia.registro ? 'cursor-pointer hover:opacity-85 active:scale-95' : 'cursor-default opacity-50',
+                        ]"
+                      >
+                        <span>{{ dia.numero }}</span>
+                        <span v-if="dia.registro" class="text-[8px] font-semibold">
+                          {{ dia.registro.estado === 'pagado' ? 'Pagó' : dia.registro.estado === 'adelantado' ? 'Adel.' : dia.registro.estado === 'debe' ? 'Debe' : 'Libre' }}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -401,46 +431,135 @@
       </main>
     </template>
 
-    <!-- MODAL VISOR DE IMAGEN EN GRANDE (Comprobantes y Evidencias) -->
+    <!-- MODAL: Detalle de Día + Comprobante directo desde el Historial -->
+    <div
+      v-if="detalleDiaHistorial"
+      @click.self="detalleDiaHistorial = null"
+      class="fixed inset-0 bg-slate-950/80 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+    >
+      <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl">
+        <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-2">
+          <div>
+            <h4 class="font-bold text-sm">{{ detalleDiaHistorial.chofer }} · {{ formatearFechaCorta(detalleDiaHistorial.fecha) }}</h4>
+            <p class="text-[11px] text-slate-300">{{ etiquetaEstado(detalleDiaHistorial.estado) }}</p>
+          </div>
+          <button @click="detalleDiaHistorial = null" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+          <!-- Datos del pago si existe -->
+          <div v-if="detalleDiaHistorial.pago" class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-500">Monto del comprobante</span>
+              <span class="font-bold text-emerald-700 text-sm tabular-nums">{{ detalleDiaHistorial.pago.monto }} Bs</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-500">Banco / Medio</span>
+              <span class="font-semibold text-slate-800">{{ detalleDiaHistorial.pago.banco_origen || 'Transferencia QR' }}</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-500">N° de operación</span>
+              <span class="font-mono text-slate-800">{{ detalleDiaHistorial.pago.nro_transaccion || 'N/A' }}</span>
+            </div>
+            <div v-if="detalleDiaHistorial.pago.dias_cubiertos?.length" class="pt-1 border-t border-slate-200 text-slate-600">
+              Días cubiertos: <strong>{{ detalleDiaHistorial.pago.dias_cubiertos.join(', ') }}</strong>
+            </div>
+          </div>
+
+          <div v-else-if="detalleDiaHistorial.estado === 'pagado' || detalleDiaHistorial.estado === 'adelantado'" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-emerald-900">
+            Pago registrado manualmente en efectivo ({{ detalleDiaHistorial.monto_bs || 10 }} Bs) desde el panel de administrador.
+          </div>
+
+          <div v-else-if="detalleDiaHistorial.motivoLibre" class="bg-slate-100 border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-700">
+            Motivo reportado: <strong>"{{ detalleDiaHistorial.motivoLibre }}"</strong>
+          </div>
+
+          <!-- Imagen del comprobante o evidencia -->
+          <div v-if="detalleDiaHistorial.imagenUrl" class="bg-slate-100 rounded-2xl p-2 flex justify-center border border-slate-200">
+            <img :src="detalleDiaHistorial.imagenUrl" alt="Comprobante del día" class="max-h-[55vh] w-auto object-contain rounded-xl" />
+          </div>
+          <p v-else class="text-xs text-center text-slate-400 py-2">
+            No hay imagen adjunta para esta fecha.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL ADVERTENCIA: Confirmación al modificar un día ya pagado -->
+    <div v-if="confirmacionCambioDia" class="fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+        <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 mx-auto flex items-center justify-center">
+          <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div class="space-y-1.5">
+          <h3 class="text-lg font-bold text-slate-900">Este día ya está pagado</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            La fecha <strong>{{ formatearFechaCorta(confirmacionCambioDia.fecha) }}</strong> ya figura como
+            <strong>{{ etiquetaEstado(confirmacionCambioDia.estadoActual) }}</strong>.
+            ¿Estás seguro de cambiar su estado a <strong>{{ etiquetaEstado(confirmacionCambioDia.nuevoEstado) }}</strong>?
+          </p>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button @click="confirmacionCambioDia = null" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl transition">
+            Cancelar
+          </button>
+          <button @click="confirmarCambioDiaPagado" class="text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white py-3 rounded-xl transition">
+            Sí, cambiar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL VISOR DE IMAGEN EN GRANDE -->
     <div
       v-if="visorImagen"
       @click.self="visorImagen = null"
-      class="fixed inset-0 bg-stone-950/80 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+      class="fixed inset-0 bg-slate-950/80 backdrop-blur-xs z-50 flex items-center justify-center p-4"
     >
-      <div class="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
-        <div class="px-4 py-3 border-b border-stone-200 flex items-center justify-between gap-2">
+      <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl">
+        <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <h4 class="font-bold text-sm text-stone-900 truncate">{{ visorImagen.titulo }}</h4>
-            <p v-if="visorImagen.subtitulo" class="text-[11px] text-stone-500 truncate">{{ visorImagen.subtitulo }}</p>
+            <h4 class="font-bold text-sm text-slate-900 truncate">{{ visorImagen.titulo }}</h4>
+            <p v-if="visorImagen.subtitulo" class="text-[11px] text-slate-500 truncate">{{ visorImagen.subtitulo }}</p>
           </div>
-          <button @click="visorImagen = null" class="text-stone-500 hover:text-stone-900 font-bold text-sm px-2 py-1">✕</button>
+          <button @click="visorImagen = null" class="p-1.5 text-slate-500 hover:text-slate-900">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
         </div>
-        <div class="bg-stone-100 p-3 flex items-center justify-center max-h-[75vh] overflow-auto">
-          <img :src="visorImagen.url" alt="Comprobante ampliado" class="max-h-[70vh] w-auto object-contain rounded-lg shadow-xs" />
+        <div class="bg-slate-100 p-3 flex items-center justify-center max-h-[75vh] overflow-auto">
+          <img :src="visorImagen.url" alt="Comprobante ampliado" class="max-h-[70vh] w-auto object-contain rounded-xl shadow-xs" />
         </div>
       </div>
     </div>
 
     <!-- MODAL: Asignar Nuevo Chofer -->
-    <div v-if="mostrarModalAsignar" class="fixed inset-0 bg-stone-900/50 z-40 flex items-center justify-center p-4">
-      <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4">
-        <h3 class="font-bold text-base">Asignar chaleco a conductor</h3>
+    <div v-if="mostrarModalAsignar" class="fixed inset-0 bg-slate-950/65 z-40 flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl">
+        <h3 class="font-bold text-base text-slate-900">Asignar chaleco a conductor</h3>
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-medium text-stone-600 mb-1">Nombre completo del chofer</label>
-            <input v-model="nuevoChoferNombre" type="text" placeholder="Ej. Juan Pérez" class="w-full text-sm border border-stone-300 rounded-xl px-3 py-2" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre completo del chofer</label>
+            <input v-model="nuevoChoferNombre" type="text" placeholder="Ej. Juan Pérez" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-stone-600 mb-1">Fecha de inicio</label>
-            <input v-model="nuevoChoferInicio" type="date" class="w-full text-sm border border-stone-300 rounded-xl px-3 py-2" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de inicio</label>
+            <input v-model="nuevoChoferInicio" type="date" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5" />
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
-          <button @click="mostrarModalAsignar = false" :disabled="guardandoChofer" class="text-xs font-medium text-stone-500 px-3 py-2">Cancelar</button>
+          <button @click="mostrarModalAsignar = false" :disabled="guardandoChofer" class="text-xs font-semibold text-slate-500 px-3 py-2">Cancelar</button>
           <button
             @click="confirmarAsignacionChofer"
             :disabled="guardandoChofer || !nuevoChoferNombre.trim()"
-            class="text-xs font-semibold bg-stone-900 disabled:bg-stone-300 text-white px-4 py-2 rounded-xl"
+            class="text-xs font-bold bg-slate-900 disabled:bg-slate-300 text-white px-4 py-2.5 rounded-xl"
           >
             {{ guardandoChofer ? 'Guardando...' : 'Guardar y activar' }}
           </button>
@@ -449,27 +568,27 @@
     </div>
 
     <!-- MODAL: Configuración General -->
-    <div v-if="mostrarModalConfig" class="fixed inset-0 bg-stone-900/50 z-40 flex items-center justify-center p-4">
-      <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4">
-        <h3 class="font-bold text-base">Configuración del sistema</h3>
+    <div v-if="mostrarModalConfig" class="fixed inset-0 bg-slate-950/65 z-40 flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl">
+        <h3 class="font-bold text-base text-slate-900">Configuración del sistema</h3>
         <div class="space-y-3 text-xs">
           <div>
-            <label class="block font-medium text-stone-600 mb-1">Tu nombre (Titular cuenta bancaria)</label>
-            <input v-model="formConfig.titular_cuenta" type="text" class="w-full border border-stone-300 rounded-xl px-3 py-2" />
+            <label class="block font-semibold text-slate-600 mb-1">Tu nombre (Titular cuenta bancaria)</label>
+            <input v-model="formConfig.titular_cuenta" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2.5" />
           </div>
           <div>
-            <label class="block font-medium text-stone-600 mb-1">Tarifa diaria (Bs)</label>
-            <input v-model.number="formConfig.tarifa_diaria" type="number" class="w-full border border-stone-300 rounded-xl px-3 py-2" />
+            <label class="block font-semibold text-slate-600 mb-1">Tarifa diaria (Bs)</label>
+            <input v-model.number="formConfig.tarifa_diaria" type="number" class="w-full border border-slate-300 rounded-xl px-3 py-2.5" />
           </div>
           <div>
-            <label class="block font-medium text-stone-600 mb-1">Imagen de tu QR fijo</label>
-            <label class="flex flex-col items-center justify-center border-2 border-dashed border-stone-300 rounded-xl p-3 cursor-pointer hover:bg-stone-50 transition">
+            <label class="block font-semibold text-slate-600 mb-1">Imagen de tu QR fijo</label>
+            <label class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 bg-slate-50 rounded-xl p-3 cursor-pointer hover:bg-slate-100 transition">
               <template v-if="cargandoQr">
                 <span class="text-amber-700 font-semibold py-4">Cargando imagen del QR...</span>
               </template>
               <template v-else>
-                <img v-if="formConfig.qr_cobro_url" :src="formConfig.qr_cobro_url" alt="Vista previa QR" class="w-28 h-28 object-contain rounded-lg mb-2 border border-stone-200 bg-white p-1" />
-                <span class="font-semibold text-stone-800">
+                <img v-if="formConfig.qr_cobro_url" :src="formConfig.qr_cobro_url" alt="Vista previa QR" class="w-28 h-28 object-contain rounded-lg mb-2 border border-slate-200 bg-white p-1" />
+                <span class="font-semibold text-slate-800">
                   {{ formConfig.qr_cobro_url ? 'Cambiar imagen del QR' : 'Seleccionar imagen del QR' }}
                 </span>
                 <span v-if="estadoCargaQr" class="mt-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
@@ -481,11 +600,11 @@
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
-          <button @click="mostrarModalConfig = false" :disabled="guardandoConfig" class="text-xs font-medium text-stone-500 px-3 py-2">Cerrar</button>
+          <button @click="mostrarModalConfig = false" :disabled="guardandoConfig" class="text-xs font-semibold text-slate-500 px-3 py-2">Cerrar</button>
           <button
             @click="guardarConfiguracion"
             :disabled="guardandoConfig || cargandoQr"
-            class="text-xs font-semibold bg-stone-900 disabled:bg-stone-300 text-white px-4 py-2 rounded-xl"
+            class="text-xs font-bold bg-slate-900 disabled:bg-slate-300 text-white px-4 py-2.5 rounded-xl"
           >
             {{ guardandoConfig ? 'Guardando...' : 'Guardar cambios' }}
           </button>
@@ -512,20 +631,21 @@ const todosLosPagos = ref([])
 const montosAprobacion = ref({})
 const asignaciones = ref([])
 
-const mostrarComprobantes = ref(false)
 const mostrarHistorial = ref(false)
 const historialExpandidoId = ref(null)
+const fechaVistaHistorial = ref(new Date())
+const detalleDiaHistorial = ref(null)
+
+const confirmacionCambioDia = ref(null)
 const visorImagen = ref(null)
 const mensajeAdmin = ref('')
 const hoy = hoyBolivia()
 
-// Filtros y calendario
 const filtroDesde = ref('')
 const filtroHasta = ref('')
 const fechaVista = ref(new Date())
 const diaEditando = ref(null)
 
-// Modales
 const mostrarModalAsignar = ref(false)
 const nuevoChoferNombre = ref('')
 const nuevoChoferInicio = ref(hoy)
@@ -546,6 +666,17 @@ function mostrarNotificacion(texto) {
 
 function abrirVisor(url, titulo, subtitulo = '') {
   visorImagen.value = { url, titulo, subtitulo }
+}
+
+function etiquetaEstado(estado) {
+  const mapa = {
+    pagado: 'Pagado',
+    adelantado: 'Pago adelantado',
+    debe: 'Pendiente de pago (Debe)',
+    pendiente_libre: 'Día libre en revisión',
+    libre: 'Día libre (0 Bs)',
+  }
+  return mapa[estado] || 'Sin registro'
 }
 
 function verificarPin() {
@@ -575,7 +706,6 @@ function iniciarEscuchas() {
     todosLosDias.value = lista
   })
 
-  // Escucha TODOS los pagos (pendientes, aprobados y rechazados) para ver sus fotos
   onSnapshot(collection(db, 'pagos'), (snap) => {
     const lista = []
     const tarifa = config.value?.tarifa_diaria || 10
@@ -654,6 +784,69 @@ const historialConductores = computed(() => {
   })
 })
 
+// Calendario del historial por conductor
+function alternarConductorHistorial(item) {
+  if (historialExpandidoId.value === item.id) {
+    historialExpandidoId.value = null
+    return
+  }
+  historialExpandidoId.value = item.id
+  const fechaRef = item.diasAsig.length
+    ? item.diasAsig[item.diasAsig.length - 1].fecha
+    : item.fecha_inicio || hoy
+  const [y, m] = fechaRef.split('-').map(Number)
+  fechaVistaHistorial.value = new Date(y, m - 1, 1)
+}
+
+const nombreMesHistorial = computed(() =>
+  fechaVistaHistorial.value.toLocaleDateString('es-BO', { month: 'long', year: 'numeric' })
+)
+
+const offsetMesHistorial = computed(() => {
+  const primerDia = new Date(fechaVistaHistorial.value.getFullYear(), fechaVistaHistorial.value.getMonth(), 1).getDay()
+  return primerDia === 0 ? 6 : primerDia - 1
+})
+
+function cambiarMesHistorial(delta) {
+  fechaVistaHistorial.value = new Date(
+    fechaVistaHistorial.value.getFullYear(),
+    fechaVistaHistorial.value.getMonth() + delta,
+    1
+  )
+}
+
+function diasMesHistorial(conductorItem) {
+  const year = fechaVistaHistorial.value.getFullYear()
+  const month = fechaVistaHistorial.value.getMonth()
+  const totalDias = new Date(year, month + 1, 0).getDate()
+  const mapa = Object.fromEntries(conductorItem.diasAsig.map((r) => [r.fecha, r]))
+
+  const lista = []
+  for (let d = 1; d <= totalDias; d++) {
+    const fechaStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    lista.push({ numero: d, fecha: fechaStr, registro: mapa[fechaStr] || null })
+  }
+  return lista
+}
+
+function abrirDetalleDiaHistorial(dia, conductorItem) {
+  const reg = dia.registro
+  if (!reg) return
+  const pago = reg.pago_id ? todosLosPagos.value.find((p) => p.id === reg.pago_id) : null
+  const imagenUrl = pago?.imagen_url || reg.dia_libre_info?.foto_url || ''
+
+  detalleDiaHistorial.value = {
+    chofer: conductorItem.chofer_nombre,
+    fecha: dia.fecha,
+    estado: reg.estado,
+    monto_bs: reg.monto_bs,
+    pago,
+    motivoLibre: reg.dia_libre_info?.motivo || '',
+    imagenUrl,
+  }
+}
+
+// Calendario del chofer activo
 const diasChoferActivo = computed(() =>
   todosLosDias.value.filter((d) => d.asignacion_id === config.value?.asignacion_activa_id)
 )
@@ -691,8 +884,8 @@ function claseEstadoDia(estado) {
     case 'adelantado': return 'bg-sky-100 text-sky-900 border-sky-300'
     case 'debe': return 'bg-rose-100 text-rose-900 border-rose-300'
     case 'pendiente_libre': return 'bg-amber-100 text-amber-900 border-amber-300'
-    case 'libre': return 'bg-stone-200 text-stone-700 border-stone-300'
-    default: return 'bg-stone-50 text-stone-400 border-stone-100'
+    case 'libre': return 'bg-slate-200 text-slate-700 border-slate-300'
+    default: return 'bg-white text-slate-400 border-slate-200/70'
   }
 }
 
@@ -703,8 +896,29 @@ function abrirModalAsignar() {
 }
 
 function abrirModalConfig() {
-  estadoCargaQr.value = formConfig.value.qr_cobro_url ? 'QR guardado actualmente ✓' : ''
+  estadoCargaQr.value = formConfig.value.qr_cobro_url ? 'QR guardado actualmente' : ''
   mostrarModalConfig.value = true
+}
+
+// Advertencia obligatoria si el día ya está pagado o adelantado
+function solicitarCambioDia(diaObj, nuevoEstado) {
+  const estadoActual = diaObj?.registro?.estado
+  if (estadoActual === 'pagado' || estadoActual === 'adelantado') {
+    confirmacionCambioDia.value = {
+      fecha: diaObj.fecha,
+      estadoActual,
+      nuevoEstado,
+    }
+    return
+  }
+  marcarDiaAdmin(diaObj.fecha, nuevoEstado)
+}
+
+async function confirmarCambioDiaPagado() {
+  if (!confirmacionCambioDia.value) return
+  const { fecha, nuevoEstado } = confirmacionCambioDia.value
+  confirmacionCambioDia.value = null
+  await marcarDiaAdmin(fecha, nuevoEstado)
 }
 
 async function guardarChaleco() {
@@ -714,8 +928,8 @@ async function guardarChaleco() {
         estado: 'finalizada',
         fecha_fin: hoy,
       })
-    } catch (e) {
-      // Ignora si fue borrado manualmente
+    } catch {
+      // Ignora si el documento anterior fue eliminado
     }
   }
   await setDoc(
@@ -742,7 +956,7 @@ async function confirmarAsignacionChofer() {
           estado: 'finalizada',
           fecha_fin: hoy,
         })
-      } catch (e) {
+      } catch {
         // Ignora si no existe
       }
     }
@@ -799,6 +1013,7 @@ async function marcarDiaAdmin(fecha, nuevoEstado) {
     { merge: true }
   )
   diaEditando.value = null
+  mostrarNotificacion(`Estado del ${formatearFechaCorta(fecha)} actualizado.`)
 }
 
 async function resolverDiaLibre(diaDocId, estadoFinal) {
@@ -808,7 +1023,6 @@ async function resolverDiaLibre(diaDocId, estadoFinal) {
   })
 }
 
-// Aprobación manual: cubre días "debe" y, si sobra monto, marca días "adelantado"
 async function aprobarPagoManual(pago) {
   const tarifa = config.value?.tarifa_diaria || 10
   const montoFinal = Number(montosAprobacion.value[pago.id]) || pago.monto || tarifa
@@ -877,7 +1091,7 @@ async function subirQrConfig(e) {
   try {
     const { dataUrl } = await comprimirImagen(file, 600, 0.85)
     formConfig.value.qr_cobro_url = dataUrl
-    estadoCargaQr.value = 'QR cargado ✓ Presiona Guardar cambios'
+    estadoCargaQr.value = 'QR cargado. Presiona Guardar cambios'
   } finally {
     cargandoQr.value = false
     e.target.value = ''
