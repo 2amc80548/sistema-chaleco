@@ -26,13 +26,19 @@
       <header class="bg-white border-b border-stone-200 sticky top-0 z-20">
         <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
           <span class="font-bold text-sm tracking-tight">Administración · Chaleco</span>
-          <button @click="mostrarModalConfig = true" class="text-xs font-medium text-stone-600 hover:text-stone-900 bg-stone-100 px-3 py-1.5 rounded-lg">
-            Configurar QR / IA
+          <button @click="abrirModalConfig" class="text-xs font-medium text-stone-600 hover:text-stone-900 bg-stone-100 px-3 py-1.5 rounded-lg">
+            Configurar QR
           </button>
         </div>
       </header>
 
       <main class="max-w-3xl mx-auto px-4 pt-6 space-y-6">
+        <!-- Aviso temporal de confirmación -->
+        <div v-if="mensajeAdmin" class="bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium px-4 py-3 rounded-xl flex items-center justify-between">
+          <span>{{ mensajeAdmin }}</span>
+          <button @click="mensajeAdmin = ''" class="font-bold opacity-60 hover:opacity-100">✕</button>
+        </div>
+
         <!-- 1. Estado del Chaleco y Cambio de Chofer -->
         <section class="bg-white rounded-2xl border border-stone-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -196,29 +202,33 @@
           </div>
         </section>
 
-        <!-- 5. Historial de Conductores -->
-        <section class="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="font-bold text-sm text-stone-900">Historial de conductores</h3>
-              <p class="text-xs text-stone-500">Personas que tuvieron el chaleco asignado</p>
+        <!-- 5. Botón Compacto: Historial de Conductores -->
+        <section class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+          <button
+            @click="mostrarHistorial = !mostrarHistorial"
+            class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-stone-50 transition"
+          >
+            <div class="flex items-center gap-2.5">
+              <span class="font-bold text-sm text-stone-900">Historial de conductores</span>
+              <span class="text-xs font-medium bg-stone-100 text-stone-600 px-2 py-0.5 rounded-md tabular-nums">
+                {{ historialConductores.length }}
+              </span>
             </div>
-            <span class="text-xs font-medium bg-stone-100 text-stone-600 px-2.5 py-1 rounded-md tabular-nums">
-              {{ historialConductores.length }} {{ historialConductores.length === 1 ? 'registro' : 'registros' }}
-            </span>
-          </div>
+            <span class="text-stone-400 text-xs font-bold">{{ mostrarHistorial ? '▲' : '▼' }}</span>
+          </button>
 
-          <div v-if="!historialConductores.length" class="text-xs text-stone-400 text-center py-6">
-            Aún no hay registros de conductores anteriores.
-          </div>
+          <div v-if="mostrarHistorial" class="border-t border-stone-100 px-5 py-3">
+            <p v-if="!historialConductores.length" class="text-xs text-stone-400 text-center py-4">
+              Aún no hay conductores registrados.
+            </p>
 
-          <div v-else class="divide-y divide-stone-100">
-            <div v-for="item in historialConductores" :key="item.id" class="py-3.5 first:pt-0 last:pb-0">
-              <div
-                @click="historialExpandidoId = historialExpandidoId === item.id ? null : item.id"
-                class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer"
-              >
-                <div>
+            <div v-else class="divide-y divide-stone-100">
+              <div v-for="item in historialConductores" :key="item.id" class="py-2.5 first:pt-1 last:pb-1">
+                <!-- Solo nombre y etiqueta (al tocar se expande el resto) -->
+                <button
+                  @click="historialExpandidoId = historialExpandidoId === item.id ? null : item.id"
+                  class="w-full flex items-center justify-between text-left py-1"
+                >
                   <div class="flex items-center gap-2">
                     <span class="font-semibold text-sm text-stone-900">{{ item.chofer_nombre }}</span>
                     <span
@@ -228,38 +238,35 @@
                       {{ item.estado === 'activa' ? 'Actual' : 'Finalizado' }}
                     </span>
                   </div>
-                  <p class="text-xs text-stone-500 mt-0.5">
-                    Del {{ formatearFechaCorta(item.fecha_inicio) }}
-                    al {{ item.fecha_fin ? formatearFechaCorta(item.fecha_fin) : 'presente' }}
-                  </p>
-                </div>
+                  <span class="text-stone-400 text-[11px]">{{ historialExpandidoId === item.id ? 'Ocultar' : 'Ver detalle' }}</span>
+                </button>
 
-                <div class="flex items-center gap-4 text-xs tabular-nums">
-                  <div class="text-right">
-                    <p class="font-bold text-emerald-700">{{ item.totalRecaudadoBs }} Bs recaudados</p>
-                    <p class="text-stone-500">
-                      {{ item.diasTrabajados }} días trabajados · {{ item.diasLibres }} libres
-                      <span v-if="item.deudaPendienteBs > 0" class="text-rose-600 font-semibold">
-                        · Debe {{ item.deudaPendienteBs }} Bs
-                      </span>
+                <!-- Detalle expandible del conductor -->
+                <div v-if="historialExpandidoId === item.id" class="mt-2 bg-stone-50 rounded-xl p-3.5 border border-stone-200/70 space-y-2.5 text-xs">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-stone-600">
+                      Periodo: <strong>{{ formatearFechaCorta(item.fecha_inicio) }}</strong> al <strong>{{ item.fecha_fin ? formatearFechaCorta(item.fecha_fin) : 'presente' }}</strong>
                     </p>
+                    <p class="font-bold text-emerald-700 tabular-nums">{{ item.totalRecaudadoBs }} Bs recaudados</p>
                   </div>
-                  <span class="text-stone-400 text-xs">{{ historialExpandidoId === item.id ? '▲' : '▼' }}</span>
-                </div>
-              </div>
 
-              <!-- Detalle día por día al tocar un conductor -->
-              <div v-if="historialExpandidoId === item.id" class="mt-3 bg-stone-50 rounded-xl p-3 border border-stone-200/70">
-                <p class="text-[11px] font-semibold text-stone-600 mb-2">Detalle de fechas de {{ item.chofer_nombre }}:</p>
-                <div class="flex flex-wrap gap-1.5">
-                  <span
-                    v-for="dia in item.diasAsig"
-                    :key="dia.id"
-                    class="text-[11px] px-2 py-1 rounded-md border tabular-nums"
-                    :class="claseEstadoDia(dia.estado)"
-                  >
-                    {{ formatearFechaCorta(dia.fecha) }} ({{ dia.estado }})
-                  </span>
+                  <p class="text-stone-500 tabular-nums">
+                    {{ item.diasTrabajados }} días trabajados · {{ item.diasLibres }} libres
+                    <span v-if="item.deudaPendienteBs > 0" class="text-rose-600 font-semibold">
+                      · Debe {{ item.deudaPendienteBs }} Bs
+                    </span>
+                  </p>
+
+                  <div v-if="item.diasAsig.length" class="flex flex-wrap gap-1.5 pt-1">
+                    <span
+                      v-for="dia in item.diasAsig"
+                      :key="dia.id"
+                      class="text-[11px] px-2 py-0.5 rounded-md border tabular-nums"
+                      :class="claseEstadoDia(dia.estado)"
+                    >
+                      {{ formatearFechaCorta(dia.fecha) }} ({{ dia.estado }})
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -295,7 +302,7 @@
       </div>
     </div>
 
-    <!-- MODAL: Configuración General -->
+    <!-- MODAL: Configuración General (Sin campo de modelo IA + Feedback visual del QR) -->
     <div v-if="mostrarModalConfig" class="fixed inset-0 bg-stone-900/50 z-40 flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4">
         <h3 class="font-bold text-base">Configuración del sistema</h3>
@@ -309,18 +316,32 @@
             <input v-model.number="formConfig.tarifa_diaria" type="number" class="w-full border border-stone-300 rounded-xl px-3 py-2" />
           </div>
           <div>
-            <label class="block font-medium text-stone-600 mb-1">Modelo de IA activo</label>
-            <input v-model="formConfig.modelo_ia" type="text" class="w-full border border-stone-300 rounded-xl px-3 py-2" />
-          </div>
-          <div>
             <label class="block font-medium text-stone-600 mb-1">Imagen de tu QR fijo</label>
-            <input type="file" accept="image/*" @change="subirQrConfig" class="w-full text-xs" />
+            <label class="flex flex-col items-center justify-center border-2 border-dashed border-stone-300 rounded-xl p-3 cursor-pointer hover:bg-stone-50 transition">
+              <template v-if="cargandoQr">
+                <span class="text-amber-700 font-semibold py-4">Cargando imagen del QR...</span>
+              </template>
+              <template v-else>
+                <img v-if="formConfig.qr_cobro_url" :src="formConfig.qr_cobro_url" alt="Vista previa QR" class="w-28 h-28 object-contain rounded-lg mb-2 border border-stone-200 bg-white p-1" />
+                <span class="font-semibold text-stone-800">
+                  {{ formConfig.qr_cobro_url ? 'Cambiar imagen del QR' : 'Seleccionar imagen del QR' }}
+                </span>
+                <span v-if="estadoCargaQr" class="mt-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                  {{ estadoCargaQr }}
+                </span>
+              </template>
+              <input type="file" accept="image/*" @change="subirQrConfig" class="hidden" :disabled="cargandoQr" />
+            </label>
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
-          <button @click="mostrarModalConfig = false" class="text-xs font-medium text-stone-500 px-3 py-2">Cerrar</button>
-          <button @click="guardarConfiguracion" class="text-xs font-semibold bg-stone-900 text-white px-4 py-2 rounded-xl">
-            Guardar cambios
+          <button @click="mostrarModalConfig = false" :disabled="guardandoConfig" class="text-xs font-medium text-stone-500 px-3 py-2">Cerrar</button>
+          <button
+            @click="guardarConfiguracion"
+            :disabled="guardandoConfig || cargandoQr"
+            class="text-xs font-semibold bg-stone-900 disabled:bg-stone-300 text-white px-4 py-2 rounded-xl"
+          >
+            {{ guardandoConfig ? 'Guardando...' : 'Guardar cambios' }}
           </button>
         </div>
       </div>
@@ -343,7 +364,9 @@ const config = ref(null)
 const todosLosDias = ref([])
 const pagosPendientes = ref([])
 const asignaciones = ref([])
+const mostrarHistorial = ref(false)
 const historialExpandidoId = ref(null)
+const mensajeAdmin = ref('')
 const hoy = hoyBolivia()
 
 // Filtros y calendario
@@ -359,7 +382,17 @@ const nuevoChoferInicio = ref(hoy)
 const guardandoChofer = ref(false)
 
 const mostrarModalConfig = ref(false)
-const formConfig = ref({ titular_cuenta: '', tarifa_diaria: 10, modelo_ia: 'gemini-3.8-flash', qr_cobro_url: '' })
+const formConfig = ref({ titular_cuenta: '', tarifa_diaria: 10, qr_cobro_url: '' })
+const cargandoQr = ref(false)
+const estadoCargaQr = ref('')
+const guardandoConfig = ref(false)
+
+function mostrarNotificacion(texto) {
+  mensajeAdmin.value = texto
+  setTimeout(() => {
+    if (mensajeAdmin.value === texto) mensajeAdmin.value = ''
+  }, 3500)
+}
 
 function verificarPin() {
   if (pinIngresado.value === PIN_CORRECTO) {
@@ -374,7 +407,11 @@ function iniciarEscuchas() {
   onSnapshot(doc(db, 'configuracion', 'general'), (snap) => {
     if (snap.exists()) {
       config.value = snap.data()
-      formConfig.value = { ...formConfig.value, ...snap.data() }
+      formConfig.value = {
+        titular_cuenta: snap.data().titular_cuenta || '',
+        tarifa_diaria: snap.data().tarifa_diaria || 10,
+        qr_cobro_url: snap.data().qr_cobro_url || '',
+      }
     }
   })
 
@@ -494,6 +531,11 @@ function abrirModalAsignar() {
   mostrarModalAsignar.value = true
 }
 
+function abrirModalConfig() {
+  estadoCargaQr.value = formConfig.value.qr_cobro_url ? 'QR guardado actualmente ✓' : ''
+  mostrarModalConfig.value = true
+}
+
 // Acciones de gestión del chaleco
 async function guardarChaleco() {
   if (config.value?.asignacion_activa_id) {
@@ -515,6 +557,7 @@ async function guardarChaleco() {
     },
     { merge: true }
   )
+  mostrarNotificacion('Chaleco marcado como guardado.')
 }
 
 async function confirmarAsignacionChofer() {
@@ -563,6 +606,7 @@ async function confirmarAsignacionChofer() {
 
     nuevoChoferNombre.value = ''
     mostrarModalAsignar.value = false
+    mostrarNotificacion(`Chaleco asignado a ${nombre}.`)
   } finally {
     guardandoChofer.value = false
   }
@@ -615,12 +659,26 @@ async function rechazarPagoManual(pagoId) {
 async function subirQrConfig(e) {
   const file = e.target.files?.[0]
   if (!file) return
-  const { dataUrl } = await comprimirImagen(file, 600, 0.85)
-  formConfig.value.qr_cobro_url = dataUrl
+  cargandoQr.value = true
+  estadoCargaQr.value = ''
+  try {
+    const { dataUrl } = await comprimirImagen(file, 600, 0.85)
+    formConfig.value.qr_cobro_url = dataUrl
+    estadoCargaQr.value = 'QR cargado ✓ Presiona Guardar cambios'
+  } finally {
+    cargandoQr.value = false
+    e.target.value = ''
+  }
 }
 
 async function guardarConfiguracion() {
-  await setDoc(doc(db, 'configuracion', 'general'), formConfig.value, { merge: true })
-  mostrarModalConfig.value = false
+  guardandoConfig.value = true
+  try {
+    await setDoc(doc(db, 'configuracion', 'general'), formConfig.value, { merge: true })
+    mostrarModalConfig.value = false
+    mostrarNotificacion('Configuración y QR guardados correctamente.')
+  } finally {
+    guardandoConfig.value = false
+  }
 }
 </script>

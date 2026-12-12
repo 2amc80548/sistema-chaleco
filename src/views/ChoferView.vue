@@ -46,40 +46,27 @@
 
         <!-- Tarjeta de Estado Financiero -->
         <section class="bg-white rounded-2xl border border-stone-200/90 p-5 shadow-2xs">
-          <div class="flex items-start justify-between">
-            <div>
-              <span class="text-xs font-medium text-stone-500">Estado de cuenta</span>
-              <div class="mt-1 flex items-baseline gap-2">
-                <span
-                  class="text-3xl font-bold tracking-tight tabular-nums"
-                  :class="resumen.deudaBs > 0 ? 'text-rose-600' : resumen.adelantados > 0 ? 'text-sky-700' : 'text-emerald-700'"
-                >
-                  {{ resumen.deudaBs > 0 ? `Debes ${resumen.deudaBs} Bs` : resumen.adelantados > 0 ? `${resumen.adelantados} días a favor` : 'Al día' }}
-                </span>
-              </div>
-              <p class="text-xs text-stone-500 mt-1.5">
-                <template v-if="resumen.diasDebe > 0">
-                  Corresponde a {{ resumen.diasDebe }} {{ resumen.diasDebe === 1 ? 'día pendiente' : 'días pendientes' }} de pago.
-                </template>
-                <template v-else-if="resumen.adelantados > 0">
-                  Tienes cubierto hasta el {{ formatearFechaCorta(resumen.ultimoDiaCubierto) }}.
-                </template>
-                <template v-else>
-                  No tienes saldos pendientes hasta hoy.
-                </template>
-              </p>
+          <div>
+            <span class="text-xs font-medium text-stone-500">Estado de cuenta</span>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span
+                class="text-3xl font-bold tracking-tight tabular-nums"
+                :class="resumen.deudaBs > 0 ? 'text-rose-600' : resumen.adelantados > 0 ? 'text-sky-700' : 'text-emerald-700'"
+              >
+                {{ resumen.deudaBs > 0 ? `Debes ${resumen.deudaBs} Bs` : resumen.adelantados > 0 ? `${resumen.adelantados} días a favor` : 'Al día' }}
+              </span>
             </div>
-
-            <button
-              v-if="config.qr_cobro_url"
-              @click="mostrarModalQR = true"
-              class="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold bg-stone-900 text-white px-3 py-2 rounded-xl hover:bg-stone-800 active:scale-[0.98] transition"
-            >
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h6v6H3V3zm12 0h6v6h-6V3zM3 15h6v6H3v-6zm12 3h3v3h-3v-3zm3-3h3v3h-3v-3zm-3 0h.01" />
-              </svg>
-              Ver QR
-            </button>
+            <p class="text-xs text-stone-500 mt-1.5">
+              <template v-if="resumen.diasDebe > 0">
+                Corresponde a {{ resumen.diasDebe }} {{ resumen.diasDebe === 1 ? 'día pendiente' : 'días pendientes' }} de pago.
+              </template>
+              <template v-else-if="resumen.adelantados > 0">
+                Tienes cubierto hasta el {{ formatearFechaCorta(resumen.ultimoDiaCubierto) }}.
+              </template>
+              <template v-else>
+                No tienes saldos pendientes hasta hoy.
+              </template>
+            </p>
           </div>
 
           <!-- Progreso de subida y validación con IA -->
@@ -116,8 +103,19 @@
 
           <!-- Botones principales de acción -->
           <div class="mt-4 pt-4 border-t border-stone-100 grid grid-cols-1 gap-2.5">
+            <button
+              v-if="config.qr_cobro_url"
+              @click="mostrarModalQR = true"
+              class="w-full flex items-center justify-center gap-2 bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-white font-semibold text-sm py-3.5 px-4 rounded-xl transition shadow-2xs"
+            >
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h6v6H3V3zm12 0h6v6h-6V3zM3 15h6v6H3v-6zm12 3h3v3h-3v-3zm3-3h3v3h-3v-3zm-3 0h.01" />
+              </svg>
+              Ver QR para pagar
+            </button>
+
             <label
-              class="w-full cursor-pointer flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm py-3 px-4 rounded-xl transition shadow-2xs"
+              class="w-full cursor-pointer flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm py-3.5 px-4 rounded-xl transition shadow-2xs"
               :class="{ 'opacity-50 pointer-events-none': subiendoPago }"
             >
               <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -199,37 +197,30 @@
       </template>
     </main>
 
-    <!-- MODAL: QR Fijo y Calculadora -->
-    <div v-if="mostrarModalQR" class="fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-40 flex items-end sm:items-center justify-center p-4">
+    <!-- MODAL: QR Fijo Grande + Descargar -->
+    <div v-if="mostrarModalQR" class="fixed inset-0 bg-stone-900/60 backdrop-blur-xs z-40 flex items-end sm:items-center justify-center p-4">
       <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-xl">
         <div class="flex items-center justify-between">
           <h3 class="font-bold text-base text-stone-900">QR para transferencia</h3>
-          <button @click="mostrarModalQR = false" class="text-stone-400 hover:text-stone-700 text-sm font-bold">✕</button>
+          <button @click="mostrarModalQR = false" class="text-stone-400 hover:text-stone-700 text-sm font-bold px-2 py-1">✕</button>
         </div>
 
-        <div class="bg-stone-50 border border-stone-200 rounded-xl p-3 flex flex-col items-center">
-          <img :src="config.qr_cobro_url" alt="QR de cobro" class="w-52 h-52 object-contain rounded-lg" />
-          <p class="text-xs font-medium text-stone-700 mt-2">Titular: {{ config.titular_cuenta }}</p>
-        </div>
-
-        <!-- Calculadora rápida de adelanto -->
-        <div class="space-y-2">
-          <p class="text-xs font-medium text-stone-600">Calculadora de días:</p>
-          <div class="grid grid-cols-3 gap-2">
-            <button
-              v-for="d in [1, 3, 7]"
-              :key="d"
-              @click="diasCalculadora = d"
-              class="py-2 rounded-lg text-xs font-semibold border transition tabular-nums"
-              :class="diasCalculadora === d ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-700 border-stone-200'"
-            >
-              {{ d }} {{ d === 1 ? 'día' : 'días' }} ({{ d * (config.tarifa_diaria || 10) }} Bs)
-            </button>
-          </div>
-          <p class="text-[11px] text-stone-500 bg-stone-50 p-2.5 rounded-lg">
-            Si transfieres <strong>{{ diasCalculadora * (config.tarifa_diaria || 10) }} Bs</strong>, el sistema cubrirá primero tus días pendientes y marcará el resto como adelantado.
+        <div class="bg-stone-50 border border-stone-200 rounded-xl p-4 flex flex-col items-center">
+          <img :src="config.qr_cobro_url" alt="QR de cobro" class="w-64 h-64 object-contain rounded-lg bg-white p-1" />
+          <p v-if="config.titular_cuenta" class="text-xs font-semibold text-stone-700 mt-3">
+            Titular: {{ config.titular_cuenta }}
           </p>
         </div>
+
+        <button
+          @click="descargarQR"
+          class="w-full flex items-center justify-center gap-2 bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-white font-semibold text-sm py-3.5 px-4 rounded-xl transition"
+        >
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          {{ qrDescargado ? 'QR descargado ✓' : 'Descargar QR' }}
+        </button>
       </div>
     </div>
 
@@ -307,7 +298,7 @@ const alertaResultado = ref(null)
 
 // Modales
 const mostrarModalQR = ref(false)
-const diasCalculadora = ref(1)
+const qrDescargado = ref(false)
 const mostrarModalDiaLibre = ref(false)
 const motivoDiaLibre = ref('')
 const previewDiaLibre = ref(null)
@@ -433,7 +424,36 @@ function textoEstadoDia(estado) {
   return textos[estado] || 'Sin actividad'
 }
 
-// Subida y validación de comprobante (muestra el error real si falla el servidor)
+// Descargar imagen del QR directamente en el celular
+async function descargarQR() {
+  const url = config.value?.qr_cobro_url
+  if (!url) return
+
+  try {
+    const resp = await fetch(url)
+    const blob = await resp.blob()
+    const blobUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.download = 'QR-pago-chaleco.jpg'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(blobUrl)
+  } catch {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'QR-pago-chaleco.jpg'
+    link.click()
+  }
+
+  qrDescargado.value = true
+  setTimeout(() => {
+    qrDescargado.value = false
+  }, 2500)
+}
+
+// Subida y validación de comprobante
 async function procesarComprobante(e) {
   const archivo = e.target.files?.[0]
   if (!archivo) return

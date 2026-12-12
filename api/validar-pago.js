@@ -1,8 +1,9 @@
 import { GoogleGenAI, Type } from '@google/genai'
-import admin from 'firebase-admin'
+import { getApps, initializeApp, cert } from 'firebase-admin/app'
+import { getFirestore, FieldValue } from 'firebase-admin/firestore'
 
 function obtenerFirestoreAdmin() {
-  if (!admin.apps.length) {
+  if (getApps().length === 0) {
     const raw = process.env.FIREBASE_SERVICE_ACCOUNT
     if (!raw) {
       throw new Error('Falta la variable FIREBASE_SERVICE_ACCOUNT en Vercel.')
@@ -19,11 +20,11 @@ function obtenerFirestoreAdmin() {
       serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n')
     }
 
-    admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
+    initializeApp({
+      credential: cert(serviceAccount),
     })
   }
-  return admin.firestore()
+  return getFirestore()
 }
 
 const comprobanteSchema = {
@@ -93,6 +94,9 @@ export default async function handler(req, res) {
           temperature: 0.1,
         },
       })
+      if (!response?.text) {
+        throw new Error('La IA devolvió una respuesta vacía')
+      }
       datosIA = JSON.parse(response.text)
     } catch (err) {
       console.error('Error al consultar Gemini:', err)
@@ -110,7 +114,7 @@ export default async function handler(req, res) {
         imagen_url: imagenUrl || '',
         estado: 'pendiente_revision',
         motivo_revision: errorIA ? `Fallo IA: ${detalleErrorIA}` : 'Captura borrosa o poco legible',
-        creado_en: admin.firestore.FieldValue.serverTimestamp(),
+        creado_en: FieldValue.serverTimestamp(),
       })
 
       return res.status(200).json({
@@ -156,7 +160,7 @@ export default async function handler(req, res) {
         imagen_url: imagenUrl || '',
         estado: 'pendiente_revision',
         motivo_revision: `Destinatario (${datosIA.destinatario}) no coincide con ${titular_cuenta}`,
-        creado_en: admin.firestore.FieldValue.serverTimestamp(),
+        creado_en: FieldValue.serverTimestamp(),
       })
 
       return res.status(200).json({
@@ -221,7 +225,7 @@ export default async function handler(req, res) {
       imagen_url: imagenUrl || '',
       estado: 'aprobado',
       dias_cubiertos: diasCubiertos,
-      creado_en: admin.firestore.FieldValue.serverTimestamp(),
+      creado_en: FieldValue.serverTimestamp(),
     })
 
     await batch.commit()
