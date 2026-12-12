@@ -46,27 +46,41 @@
 
         <!-- Tarjeta de Estado Financiero -->
         <section class="bg-white rounded-2xl border border-stone-200/90 p-5 shadow-2xs">
-          <div>
-            <span class="text-xs font-medium text-stone-500">Estado de cuenta</span>
-            <div class="mt-1 flex items-baseline gap-2">
-              <span
-                class="text-3xl font-bold tracking-tight tabular-nums"
-                :class="resumen.deudaBs > 0 ? 'text-rose-600' : resumen.adelantados > 0 ? 'text-sky-700' : 'text-emerald-700'"
-              >
-                {{ resumen.deudaBs > 0 ? `Debes ${resumen.deudaBs} Bs` : resumen.adelantados > 0 ? `${resumen.adelantados} días a favor` : 'Al día' }}
-              </span>
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="text-xs font-medium text-stone-500">Estado de cuenta</span>
+              <div class="mt-1 flex items-baseline gap-2">
+                <span
+                  class="text-3xl font-bold tracking-tight tabular-nums"
+                  :class="resumen.deudaBs > 0 ? 'text-rose-600' : resumen.adelantados > 0 ? 'text-sky-700' : 'text-emerald-700'"
+                >
+                  {{ resumen.deudaBs > 0 ? `Debes ${resumen.deudaBs} Bs` : resumen.adelantados > 0 ? `${resumen.adelantados} días a favor` : 'Al día' }}
+                </span>
+              </div>
+              <p class="text-xs text-stone-500 mt-1.5">
+                <template v-if="resumen.diasDebe > 0">
+                  Corresponde a {{ resumen.diasDebe }} {{ resumen.diasDebe === 1 ? 'día pendiente' : 'días pendientes' }} de pago.
+                </template>
+                <template v-else-if="resumen.adelantados > 0">
+                  Tienes cubierto hasta el {{ formatearFechaCorta(resumen.ultimoDiaCubierto) }}.
+                </template>
+                <template v-else>
+                  No tienes saldos pendientes hasta hoy.
+                </template>
+              </p>
             </div>
-            <p class="text-xs text-stone-500 mt-1.5">
-              <template v-if="resumen.diasDebe > 0">
-                Corresponde a {{ resumen.diasDebe }} {{ resumen.diasDebe === 1 ? 'día pendiente' : 'días pendientes' }} de pago.
-              </template>
-              <template v-else-if="resumen.adelantados > 0">
-                Tienes cubierto hasta el {{ formatearFechaCorta(resumen.ultimoDiaCubierto) }}.
-              </template>
-              <template v-else>
-                No tienes saldos pendientes hasta hoy.
-              </template>
-            </p>
+
+            <!-- Botón Ver QR compacto a un ladito -->
+            <button
+              v-if="config.qr_cobro_url"
+              @click="mostrarModalQR = true"
+              class="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold bg-stone-900 text-white px-3 py-2 rounded-xl hover:bg-stone-800 active:scale-[0.98] transition"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h6v6H3V3zm12 0h6v6h-6V3zM3 15h6v6H3v-6zm12 3h3v3h-3v-3zm3-3h3v3h-3v-3zm-3 0h.01" />
+              </svg>
+              Ver QR
+            </button>
           </div>
 
           <!-- Progreso de subida y validación con IA -->
@@ -103,19 +117,8 @@
 
           <!-- Botones principales de acción -->
           <div class="mt-4 pt-4 border-t border-stone-100 grid grid-cols-1 gap-2.5">
-            <button
-              v-if="config.qr_cobro_url"
-              @click="mostrarModalQR = true"
-              class="w-full flex items-center justify-center gap-2 bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-white font-semibold text-sm py-3.5 px-4 rounded-xl transition shadow-2xs"
-            >
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h6v6H3V3zm12 0h6v6h-6V3zM3 15h6v6H3v-6zm12 3h3v3h-3v-3zm3-3h3v3h-3v-3zm-3 0h.01" />
-              </svg>
-              Ver QR para pagar
-            </button>
-
             <label
-              class="w-full cursor-pointer flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm py-3.5 px-4 rounded-xl transition shadow-2xs"
+              class="w-full cursor-pointer flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm py-3 px-4 rounded-xl transition shadow-2xs"
               :class="{ 'opacity-50 pointer-events-none': subiendoPago }"
             >
               <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -282,11 +285,9 @@ const config = ref(null)
 const registrosDias = ref([])
 const hoy = hoyBolivia()
 
-// Navegación del calendario
 const fechaVista = ref(new Date())
 const diaSeleccionado = ref(null)
 
-// Estados de subida de comprobante con feedback por pasos
 const subiendoPago = ref(false)
 const pasoActualSubida = ref(0)
 const pasosSubida = [
@@ -296,7 +297,6 @@ const pasosSubida = [
 ]
 const alertaResultado = ref(null)
 
-// Modales
 const mostrarModalQR = ref(false)
 const qrDescargado = ref(false)
 const mostrarModalDiaLibre = ref(false)
@@ -336,7 +336,6 @@ onUnmounted(() => {
   if (unsubDias) unsubDias()
 })
 
-// Cálculo en vivo de deuda y días adelantados
 const resumen = computed(() => {
   const tarifa = config.value?.tarifa_diaria || 10
   const diasDebe = registrosDias.value.filter((d) => d.estado === 'debe').length
@@ -353,7 +352,6 @@ const resumen = computed(() => {
   }
 })
 
-// Permite pedir día libre solo antes de las 10:00 AM (hora Bolivia)
 const puedePedirDiaLibreHoy = computed(() => {
   if (horaActualBolivia() >= 10) return false
 
@@ -362,7 +360,6 @@ const puedePedirDiaLibreHoy = computed(() => {
   return regHoy.estado === 'debe'
 })
 
-// Helpers del calendario mensual
 const nombreMesActual = computed(() =>
   fechaVista.value.toLocaleDateString('es-BO', { month: 'long', year: 'numeric' })
 )
@@ -424,7 +421,6 @@ function textoEstadoDia(estado) {
   return textos[estado] || 'Sin actividad'
 }
 
-// Descargar imagen del QR directamente en el celular
 async function descargarQR() {
   const url = config.value?.qr_cobro_url
   if (!url) return
@@ -453,7 +449,6 @@ async function descargarQR() {
   }, 2500)
 }
 
-// Subida y validación de comprobante
 async function procesarComprobante(e) {
   const archivo = e.target.files?.[0]
   if (!archivo) return
@@ -507,7 +502,6 @@ async function procesarComprobante(e) {
   }
 }
 
-// Captura de cámara para día libre
 async function capturarFotoDiaLibre(e) {
   const archivo = e.target.files?.[0]
   if (!archivo) return

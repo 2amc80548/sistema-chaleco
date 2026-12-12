@@ -74,18 +74,47 @@
         <section v-if="pagosPendientes.length || diasLibresPendientes.length" class="space-y-3">
           <h3 class="text-xs font-bold uppercase tracking-wider text-amber-700">Requieren tu revisión</h3>
 
-          <!-- Comprobantes dudosos -->
+          <!-- Comprobantes en revisión -->
           <div v-for="pago in pagosPendientes" :key="pago.id" class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 justify-between">
-            <div class="flex gap-3">
-              <img v-if="pago.imagen_url" :src="pago.imagen_url" class="w-16 h-20 object-cover rounded-lg border border-amber-300 shrink-0" />
-              <div class="text-xs space-y-1">
+            <div class="flex gap-3 min-w-0">
+              <button
+                v-if="pago.imagen_url"
+                @click="abrirVisor(pago.imagen_url, `Comprobante · ${pago.chofer_nombre}`, pago.motivo_revision)"
+                class="relative shrink-0 group cursor-pointer"
+                title="Toca para ampliar"
+              >
+                <img :src="pago.imagen_url" class="w-16 h-20 object-cover rounded-lg border border-amber-300" />
+                <span class="absolute inset-x-0 bottom-0 bg-stone-900/75 text-white text-[9px] text-center py-0.5 rounded-b-lg">
+                  Ampliar
+                </span>
+              </button>
+
+              <div class="text-xs space-y-1.5 min-w-0">
                 <span class="inline-block font-bold text-amber-900">Comprobante en revisión · {{ pago.chofer_nombre }}</span>
-                <p class="text-stone-700">Monto detectado: <strong class="tabular-nums">{{ pago.monto }} Bs</strong></p>
-                <p class="text-amber-800">{{ pago.motivo_revision }}</p>
+                <p class="text-amber-800 break-words line-clamp-2">{{ pago.motivo_revision }}</p>
+
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  <label class="text-[11px] font-medium text-stone-700">Monto a aprobar (Bs):</label>
+                  <input
+                    v-model.number="montosAprobacion[pago.id]"
+                    type="number"
+                    min="1"
+                    step="10"
+                    class="w-20 bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs font-bold tabular-nums"
+                  />
+                  <button
+                    v-if="pago.imagen_url"
+                    @click="abrirVisor(pago.imagen_url, `Comprobante · ${pago.chofer_nombre}`, `Monto leído: ${pago.monto} Bs`)"
+                    class="text-[11px] font-semibold text-stone-800 underline"
+                  >
+                    Ver imagen grande
+                  </button>
+                </div>
               </div>
             </div>
+
             <div class="flex sm:flex-col justify-end gap-2 shrink-0">
-              <button @click="aprobarPagoManual(pago)" class="text-xs font-semibold bg-emerald-600 text-white px-3 py-1.5 rounded-lg">
+              <button @click="aprobarPagoManual(pago)" class="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg">
                 Aprobar pago
               </button>
               <button @click="rechazarPagoManual(pago.id)" class="text-xs font-semibold bg-white border border-stone-300 text-stone-700 px-3 py-1.5 rounded-lg">
@@ -97,7 +126,16 @@
           <!-- Solicitudes de días sin trabajo -->
           <div v-for="dia in diasLibresPendientes" :key="dia.id" class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 justify-between">
             <div class="flex gap-3">
-              <img v-if="dia.dia_libre_info?.foto_url" :src="dia.dia_libre_info.foto_url" class="w-16 h-20 object-cover rounded-lg border border-amber-300 shrink-0" />
+              <button
+                v-if="dia.dia_libre_info?.foto_url"
+                @click="abrirVisor(dia.dia_libre_info.foto_url, `Evidencia día libre · ${formatearFechaCorta(dia.fecha)}`, dia.dia_libre_info?.motivo)"
+                class="relative shrink-0 cursor-pointer"
+              >
+                <img :src="dia.dia_libre_info.foto_url" class="w-16 h-20 object-cover rounded-lg border border-amber-300" />
+                <span class="absolute inset-x-0 bottom-0 bg-stone-900/75 text-white text-[9px] text-center py-0.5 rounded-b-lg">
+                  Ampliar
+                </span>
+              </button>
               <div class="text-xs space-y-1">
                 <span class="inline-block font-bold text-amber-900">Solicitud día libre · {{ formatearFechaCorta(dia.fecha) }}</span>
                 <p class="text-stone-700">Chofer: {{ dia.chofer_nombre }}</p>
@@ -154,7 +192,7 @@
           <div class="flex items-center justify-between">
             <div>
               <h3 class="font-bold text-sm text-stone-900 capitalize">Calendario · {{ nombreMesActual }}</h3>
-              <p class="text-xs text-stone-500">Toca un día para registrar pago en efectivo o marcar día libre</p>
+              <p class="text-xs text-stone-500">Toca un día para ver su comprobante, marcar efectivo o día libre</p>
             </div>
             <div class="flex gap-1">
               <button @click="cambiarMes(-1)" class="px-2.5 py-1 rounded-lg bg-stone-100 text-xs font-bold">‹</button>
@@ -182,13 +220,42 @@
             </button>
           </div>
 
-          <!-- Acciones rápidas sobre el día seleccionado -->
-          <div v-if="diaEditando" class="bg-stone-50 border border-stone-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <p class="text-xs font-bold text-stone-900">Fecha: {{ formatearFechaCorta(diaEditando.fecha) }}</p>
-              <p class="text-xs text-stone-500">Estado actual: {{ diaEditando.registro?.estado || 'Sin registro' }}</p>
+          <!-- Acciones rápidas y comprobante del día seleccionado -->
+          <div v-if="diaEditando" class="bg-stone-50 border border-stone-200 rounded-xl p-4 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold text-stone-900">Fecha: {{ formatearFechaCorta(diaEditando.fecha) }}</p>
+                <p class="text-xs text-stone-500">Estado actual: {{ diaEditando.registro?.estado || 'Sin registro' }}</p>
+              </div>
+
+              <!-- Ver comprobante si este día fue cubierto por un pago con imagen -->
+              <button
+                v-if="pagoDelDiaEditando?.imagen_url"
+                @click="abrirVisor(
+                  pagoDelDiaEditando.imagen_url,
+                  `Comprobante · ${pagoDelDiaEditando.monto} Bs (${pagoDelDiaEditando.banco_origen || 'QR'})`,
+                  `Op. ${pagoDelDiaEditando.nro_transaccion || 'N/A'} · Cubre: ${(pagoDelDiaEditando.dias_cubiertos || []).join(', ')}`
+                )"
+                class="self-start sm:self-auto text-xs font-semibold bg-stone-900 text-white px-3 py-1.5 rounded-lg"
+              >
+                Ver comprobante ({{ pagoDelDiaEditando.monto }} Bs)
+              </button>
+
+              <!-- Ver foto si fue día libre con evidencia -->
+              <button
+                v-else-if="diaEditando.registro?.dia_libre_info?.foto_url"
+                @click="abrirVisor(
+                  diaEditando.registro.dia_libre_info.foto_url,
+                  `Evidencia día libre · ${formatearFechaCorta(diaEditando.fecha)}`,
+                  diaEditando.registro.dia_libre_info.motivo
+                )"
+                class="self-start sm:self-auto text-xs font-semibold bg-stone-800 text-white px-3 py-1.5 rounded-lg"
+              >
+                Ver foto de día libre
+              </button>
             </div>
-            <div class="flex flex-wrap gap-2">
+
+            <div class="flex flex-wrap gap-2 pt-1 border-t border-stone-200/70">
               <button @click="marcarDiaAdmin(diaEditando.fecha, 'pagado')" class="text-xs font-semibold bg-emerald-600 text-white px-3 py-1.5 rounded-lg">
                 Cobrado en efectivo (10 Bs)
               </button>
@@ -202,7 +269,68 @@
           </div>
         </section>
 
-        <!-- 5. Botón Compacto: Historial de Conductores -->
+        <!-- 5. Botón Compacto: Comprobantes Recibidos (Para auditar aprobaciones automáticas y manuales) -->
+        <section class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+          <button
+            @click="mostrarComprobantes = !mostrarComprobantes"
+            class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-stone-50 transition"
+          >
+            <div class="flex items-center gap-2.5">
+              <span class="font-bold text-sm text-stone-900">Comprobantes recibidos</span>
+              <span class="text-xs font-medium bg-stone-100 text-stone-600 px-2 py-0.5 rounded-md tabular-nums">
+                {{ todosLosPagos.length }}
+              </span>
+            </div>
+            <span class="text-stone-400 text-xs font-bold">{{ mostrarComprobantes ? '▲' : '▼' }}</span>
+          </button>
+
+          <div v-if="mostrarComprobantes" class="border-t border-stone-100 px-5 py-3">
+            <p v-if="!todosLosPagos.length" class="text-xs text-stone-400 text-center py-4">
+              Aún no se han subido comprobantes.
+            </p>
+
+            <div v-else class="divide-y divide-stone-100">
+              <div v-for="pago in todosLosPagos" :key="pago.id" class="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3">
+                <div class="min-w-0 text-xs space-y-0.5">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-stone-900 tabular-nums">{{ pago.monto }} Bs</span>
+                    <span class="text-stone-600">· {{ pago.chofer_nombre }}</span>
+                    <span
+                      class="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                      :class="{
+                        'bg-emerald-100 text-emerald-800': pago.estado === 'aprobado',
+                        'bg-amber-100 text-amber-800': pago.estado === 'pendiente_revision',
+                        'bg-rose-100 text-rose-800': pago.estado === 'rechazado',
+                      }"
+                    >
+                      {{ pago.estado === 'aprobado' ? 'Aprobado' : pago.estado === 'pendiente_revision' ? 'En revisión' : 'Rechazado' }}
+                    </span>
+                  </div>
+                  <p class="text-[11px] text-stone-500 truncate">
+                    {{ pago.banco_origen || 'Transferencia' }} · Op. {{ pago.nro_transaccion || 'N/A' }}
+                    <template v-if="pago.dias_cubiertos?.length">
+                      · Días: {{ pago.dias_cubiertos.join(', ') }}
+                    </template>
+                  </p>
+                </div>
+
+                <button
+                  v-if="pago.imagen_url"
+                  @click="abrirVisor(
+                    pago.imagen_url,
+                    `${pago.chofer_nombre} · ${pago.monto} Bs (${pago.estado})`,
+                    `Op. ${pago.nro_transaccion || 'N/A'} · ${pago.dias_cubiertos?.length ? 'Días: ' + pago.dias_cubiertos.join(', ') : (pago.motivo_revision || '')}`
+                  )"
+                  class="shrink-0 text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-stone-800 px-3 py-1.5 rounded-lg transition"
+                >
+                  Ver foto
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Botón Compacto: Historial de Conductores -->
         <section class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
           <button
             @click="mostrarHistorial = !mostrarHistorial"
@@ -224,7 +352,6 @@
 
             <div v-else class="divide-y divide-stone-100">
               <div v-for="item in historialConductores" :key="item.id" class="py-2.5 first:pt-1 last:pb-1">
-                <!-- Solo nombre y etiqueta (al tocar se expande el resto) -->
                 <button
                   @click="historialExpandidoId = historialExpandidoId === item.id ? null : item.id"
                   class="w-full flex items-center justify-between text-left py-1"
@@ -241,7 +368,6 @@
                   <span class="text-stone-400 text-[11px]">{{ historialExpandidoId === item.id ? 'Ocultar' : 'Ver detalle' }}</span>
                 </button>
 
-                <!-- Detalle expandible del conductor -->
                 <div v-if="historialExpandidoId === item.id" class="mt-2 bg-stone-50 rounded-xl p-3.5 border border-stone-200/70 space-y-2.5 text-xs">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <p class="text-stone-600">
@@ -275,6 +401,26 @@
       </main>
     </template>
 
+    <!-- MODAL VISOR DE IMAGEN EN GRANDE (Comprobantes y Evidencias) -->
+    <div
+      v-if="visorImagen"
+      @click.self="visorImagen = null"
+      class="fixed inset-0 bg-stone-950/80 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+    >
+      <div class="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
+        <div class="px-4 py-3 border-b border-stone-200 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h4 class="font-bold text-sm text-stone-900 truncate">{{ visorImagen.titulo }}</h4>
+            <p v-if="visorImagen.subtitulo" class="text-[11px] text-stone-500 truncate">{{ visorImagen.subtitulo }}</p>
+          </div>
+          <button @click="visorImagen = null" class="text-stone-500 hover:text-stone-900 font-bold text-sm px-2 py-1">✕</button>
+        </div>
+        <div class="bg-stone-100 p-3 flex items-center justify-center max-h-[75vh] overflow-auto">
+          <img :src="visorImagen.url" alt="Comprobante ampliado" class="max-h-[70vh] w-auto object-contain rounded-lg shadow-xs" />
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL: Asignar Nuevo Chofer -->
     <div v-if="mostrarModalAsignar" class="fixed inset-0 bg-stone-900/50 z-40 flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4">
@@ -302,7 +448,7 @@
       </div>
     </div>
 
-    <!-- MODAL: Configuración General (Sin campo de modelo IA + Feedback visual del QR) -->
+    <!-- MODAL: Configuración General -->
     <div v-if="mostrarModalConfig" class="fixed inset-0 bg-stone-900/50 z-40 flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4">
         <h3 class="font-bold text-base">Configuración del sistema</h3>
@@ -351,7 +497,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { doc, collection, query, where, onSnapshot, setDoc, updateDoc, addDoc } from 'firebase/firestore'
+import { doc, collection, onSnapshot, setDoc, updateDoc, addDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase'
 import { hoyBolivia, formatearFechaCorta, comprimirImagen } from '../utils/helpers'
 
@@ -362,10 +508,14 @@ const errorPin = ref(false)
 
 const config = ref(null)
 const todosLosDias = ref([])
-const pagosPendientes = ref([])
+const todosLosPagos = ref([])
+const montosAprobacion = ref({})
 const asignaciones = ref([])
+
+const mostrarComprobantes = ref(false)
 const mostrarHistorial = ref(false)
 const historialExpandidoId = ref(null)
+const visorImagen = ref(null)
 const mensajeAdmin = ref('')
 const hoy = hoyBolivia()
 
@@ -392,6 +542,10 @@ function mostrarNotificacion(texto) {
   setTimeout(() => {
     if (mensajeAdmin.value === texto) mensajeAdmin.value = ''
   }, 3500)
+}
+
+function abrirVisor(url, titulo, subtitulo = '') {
+  visorImagen.value = { url, titulo, subtitulo }
 }
 
 function verificarPin() {
@@ -421,11 +575,19 @@ function iniciarEscuchas() {
     todosLosDias.value = lista
   })
 
-  const qPagos = query(collection(db, 'pagos'), where('estado', '==', 'pendiente_revision'))
-  onSnapshot(qPagos, (snap) => {
+  // Escucha TODOS los pagos (pendientes, aprobados y rechazados) para ver sus fotos
+  onSnapshot(collection(db, 'pagos'), (snap) => {
     const lista = []
-    snap.forEach((d) => lista.push({ id: d.id, ...d.data() }))
-    pagosPendientes.value = lista
+    const tarifa = config.value?.tarifa_diaria || 10
+    snap.forEach((d) => {
+      const data = { id: d.id, ...d.data() }
+      lista.push(data)
+      if (data.estado === 'pendiente_revision' && montosAprobacion.value[d.id] === undefined) {
+        montosAprobacion.value[d.id] = data.monto > 0 ? data.monto : tarifa
+      }
+    })
+    lista.sort((a, b) => (b.creado_en?.seconds || 0) - (a.creado_en?.seconds || 0))
+    todosLosPagos.value = lista
   })
 
   onSnapshot(collection(db, 'asignaciones'), (snap) => {
@@ -436,9 +598,19 @@ function iniciarEscuchas() {
   })
 }
 
+const pagosPendientes = computed(() =>
+  todosLosPagos.value.filter((p) => p.estado === 'pendiente_revision')
+)
+
 const diasLibresPendientes = computed(() =>
   todosLosDias.value.filter((d) => d.estado === 'pendiente_libre')
 )
+
+const pagoDelDiaEditando = computed(() => {
+  const pagoId = diaEditando.value?.registro?.pago_id
+  if (!pagoId) return null
+  return todosLosPagos.value.find((p) => p.id === pagoId) || null
+})
 
 const metricasFiltradas = computed(() => {
   const tarifa = config.value?.tarifa_diaria || 10
@@ -482,7 +654,6 @@ const historialConductores = computed(() => {
   })
 })
 
-// Calendario del chofer activo
 const diasChoferActivo = computed(() =>
   todosLosDias.value.filter((d) => d.asignacion_id === config.value?.asignacion_activa_id)
 )
@@ -536,7 +707,6 @@ function abrirModalConfig() {
   mostrarModalConfig.value = true
 }
 
-// Acciones de gestión del chaleco
 async function guardarChaleco() {
   if (config.value?.asignacion_activa_id) {
     try {
@@ -545,7 +715,7 @@ async function guardarChaleco() {
         fecha_fin: hoy,
       })
     } catch (e) {
-      // Ignora si el documento anterior fue eliminado manualmente
+      // Ignora si fue borrado manualmente
     }
   }
   await setDoc(
@@ -573,7 +743,7 @@ async function confirmarAsignacionChofer() {
           fecha_fin: hoy,
         })
       } catch (e) {
-        // Ignora si la asignación anterior ya no existe
+        // Ignora si no existe
       }
     }
 
@@ -638,22 +808,65 @@ async function resolverDiaLibre(diaDocId, estadoFinal) {
   })
 }
 
+// Aprobación manual: cubre días "debe" y, si sobra monto, marca días "adelantado"
 async function aprobarPagoManual(pago) {
   const tarifa = config.value?.tarifa_diaria || 10
-  const dias = Math.max(1, Math.floor((pago.monto || tarifa) / tarifa))
-  const deudas = todosLosDias.value
-    .filter((d) => d.asignacion_id === pago.asignacion_id && d.estado === 'debe')
+  const montoFinal = Number(montosAprobacion.value[pago.id]) || pago.monto || tarifa
+  const diasPagados = Math.max(1, Math.floor(montoFinal / tarifa))
+
+  const diasAsig = todosLosDias.value
+    .filter((d) => d.asignacion_id === pago.asignacion_id)
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
-    .slice(0, dias)
+
+  const deudas = diasAsig.filter((d) => d.estado === 'debe').slice(0, diasPagados)
+  const batch = writeBatch(db)
+  const diasCubiertos = []
 
   for (const d of deudas) {
-    await updateDoc(doc(db, 'dias_registro', d.id), { estado: 'pagado', monto_bs: tarifa, pago_id: pago.id })
+    batch.update(doc(db, 'dias_registro', d.id), {
+      estado: 'pagado',
+      monto_bs: tarifa,
+      pago_id: pago.id,
+    })
+    diasCubiertos.push(d.fecha)
   }
-  await updateDoc(doc(db, 'pagos', pago.id), { estado: 'aprobado' })
+
+  const restantes = diasPagados - diasCubiertos.length
+  if (restantes > 0) {
+    const ultimaFecha = diasAsig.length ? diasAsig[diasAsig.length - 1].fecha : hoy
+    const cursor = new Date(`${ultimaFecha}T12:00:00Z`)
+    for (let i = 0; i < restantes; i++) {
+      cursor.setUTCDate(cursor.getUTCDate() + 1)
+      const fechaStr = cursor.toISOString().split('T')[0]
+      batch.set(
+        doc(db, 'dias_registro', `${pago.asignacion_id}_${fechaStr}`),
+        {
+          asignacion_id: pago.asignacion_id,
+          chofer_nombre: pago.chofer_nombre,
+          fecha: fechaStr,
+          estado: 'adelantado',
+          monto_bs: tarifa,
+          pago_id: pago.id,
+        },
+        { merge: true }
+      )
+      diasCubiertos.push(fechaStr)
+    }
+  }
+
+  batch.update(doc(db, 'pagos', pago.id), {
+    estado: 'aprobado',
+    monto: montoFinal,
+    dias_cubiertos: diasCubiertos,
+  })
+
+  await batch.commit()
+  mostrarNotificacion(`Pago de ${montoFinal} Bs aprobado (${diasCubiertos.length} día/s).`)
 }
 
 async function rechazarPagoManual(pagoId) {
   await updateDoc(doc(db, 'pagos', pagoId), { estado: 'rechazado' })
+  mostrarNotificacion('Comprobante rechazado.')
 }
 
 async function subirQrConfig(e) {

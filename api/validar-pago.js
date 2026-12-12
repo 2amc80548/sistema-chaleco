@@ -49,11 +49,13 @@ export default async function handler(req, res) {
   try {
     const db = obtenerFirestoreAdmin()
 
-    if (!process.env.GEMINI_API_KEY) {
+    // Limpia espacios o comillas accidentales en la variable de entorno
+    const apiKeyLimpia = (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '')
+    if (!apiKeyLimpia) {
       return res.status(500).json({ error: 'Falta la variable GEMINI_API_KEY en Vercel.' })
     }
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
+    const ai = new GoogleGenAI({ apiKey: apiKeyLimpia })
     const { imagenBase64, mimeType, imagenUrl } = req.body || {}
 
     if (!imagenBase64) {
@@ -169,7 +171,7 @@ export default async function handler(req, res) {
       })
     }
 
-    // Leer los días de la asignación y ordenarlos en memoria (sin índices compuestos)
+    // Leer los días de la asignación y ordenarlos en memoria
     const diasSnap = await db
       .collection('dias_registro')
       .where('asignacion_id', '==', asignacion_activa_id)
