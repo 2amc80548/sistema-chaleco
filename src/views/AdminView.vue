@@ -195,6 +195,76 @@
             </div>
           </div>
         </section>
+        <!-- 5. Historial de Conductores -->
+        <section class="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-bold text-sm text-stone-900">Historial de conductores</h3>
+              <p class="text-xs text-stone-500">Personas que tuvieron el chaleco asignado</p>
+            </div>
+            <span class="text-xs font-medium bg-stone-100 text-stone-600 px-2.5 py-1 rounded-md tabular-nums">
+              {{ historialConductores.length }} {{ historialConductores.length === 1 ? 'registro' : 'registros' }}
+            </span>
+          </div>
+
+          <div v-if="!historialConductores.length" class="text-xs text-stone-400 text-center py-6">
+            Aún no hay registros de conductores anteriores.
+          </div>
+
+          <div v-else class="divide-y divide-stone-100">
+            <div v-for="item in historialConductores" :key="item.id" class="py-3.5 first:pt-0 last:pb-0">
+              <div
+                @click="historialExpandidoId = historialExpandidoId === item.id ? null : item.id"
+                class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer"
+              >
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-semibold text-sm text-stone-900">{{ item.chofer_nombre }}</span>
+                    <span
+                      class="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                      :class="item.estado === 'activa' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-600'"
+                    >
+                      {{ item.estado === 'activa' ? 'Actual' : 'Finalizado' }}
+                    </span>
+                  </div>
+                  <p class="text-xs text-stone-500 mt-0.5">
+                    Del {{ formatearFechaCorta(item.fecha_inicio) }}
+                    al {{ item.fecha_fin ? formatearFechaCorta(item.fecha_fin) : 'presente' }}
+                  </p>
+                </div>
+
+                <div class="flex items-center gap-4 text-xs tabular-nums">
+                  <div class="text-right">
+                    <p class="font-bold text-emerald-700">{{ item.totalRecaudadoBs }} Bs recaudados</p>
+                    <p class="text-stone-500">
+                      {{ item.diasTrabajados }} días trabajados · {{ item.diasLibres }} libres
+                      <span v-if="item.deudaPendienteBs > 0" class="text-rose-600 font-semibold">
+                        · Debe {{ item.deudaPendienteBs }} Bs
+                      </span>
+                    </p>
+                  </div>
+                  <span class="text-stone-400 text-xs">{{ historialExpandidoId === item.id ? '▲' : '▼' }}</span>
+                </div>
+              </div>
+
+              <!-- Detalle día por día al tocar un conductor -->
+              <div v-if="historialExpandidoId === item.id" class="mt-3 bg-stone-50 rounded-xl p-3 border border-stone-200/70">
+                <p class="text-[11px] font-semibold text-stone-600 mb-2">Detalle de fechas de {{ item.chofer_nombre }}:</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <span
+                    v-for="dia in item.diasAsig"
+                    :key="dia.id"
+                    class="text-[11px] px-2 py-1 rounded-md border tabular-nums"
+                    :class="claseEstadoDia(dia.estado)"
+                  >
+                    {{ formatearFechaCorta(dia.fecha) }} ({{ dia.estado }})
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
       </main>
     </template>
 
@@ -268,6 +338,8 @@ const errorPin = ref(false)
 const config = ref(null)
 const todosLosDias = ref([])
 const pagosPendientes = ref([])
+const asignaciones = ref([])
+const historialExpandidoId = ref(null)
 const hoy = hoyBolivia()
 
 // Filtros y calendario
@@ -315,6 +387,14 @@ function iniciarEscuchas() {
     snap.forEach((d) => lista.push({ id: d.id, ...d.data() }))
     pagosPendientes.value = lista
   })
+
+  // Escucha el historial de todos los conductores que usaron el chaleco
+  onSnapshot(collection(db, 'asignaciones'), (snap) => {
+    const lista = []
+    snap.forEach((d) => lista.push({ id: d.id, ...d.data() }))
+    lista.sort((a, b) => (b.fecha_inicio || '').localeCompare(a.fecha_inicio || ''))
+    asignaciones.value = lista
+  })
 }
 
 const diasLibresPendientes = computed(() =>
@@ -339,6 +419,28 @@ const metricasFiltradas = computed(() => {
     totalBs: diasPagados * tarifa,
     deudaBs: diasDebe * tarifa,
   }
+
+  const historialConductores = computed(() => {
+  return asignaciones.value.map((asig) => {
+    const tarifa = asig.tarifa_diaria || config.value?.tarifa_diaria || 10
+    const diasAsig = todosLosDias.value
+      .filter((d) => d.asignacion_id === asig.id)
+      .sort((a, b) => a.fecha.localeCompare(b.fecha))
+
+    const diasTrabajados = diasAsig.filter((d) => d.estado === 'pagado' || d.estado === 'adelantado').length
+    const diasLibres = diasAsig.filter((d) => d.estado === 'libre').length
+    const diasDebe = diasAsig.filter((d) => d.estado === 'debe').length
+
+    return {
+      ...asig,
+      diasAsig,
+      diasTrabajados,
+      diasLibres,
+      totalRecaudadoBs: diasTrabajados * tarifa,
+      deudaPendienteBs: diasDebe * tarifa,
+    }
+  })
+})
 })
 
 // Calendario del chofer activo
